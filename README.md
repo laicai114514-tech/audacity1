@@ -45,7 +45,7 @@
 工作流里还有一个 `core-tests` 任务：在云端编译并运行 `tests/CoreTest.kt`（91 项核心逻辑检查），和 APK 编译互不影响。
 
 ## 本地构建（可选）
-需要 JDK 17+、Android SDK 34。用 Android Studio 打开本文件夹，等 Gradle Sync 完成后点 Run；
+需要 JDK 17+、Android SDK 35。用 Android Studio 打开本文件夹，等 Gradle Sync 完成后点 Run；
 或命令行 `./gradlew assembleDebug`，APK 在 `app/build/outputs/apk/debug/app-debug.apk`。
 
 ## 已知限制

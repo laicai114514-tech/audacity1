@@ -17,33 +17,43 @@ concurrency:
 jobs:
   core-tests:
     name: Core logic tests (JVM, no Android needed)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Download Kotlin compiler
+        shell: bash
         run: |
           curl -fsSL -o kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.20/kotlin-compiler-2.0.20.zip
           unzip -q kotlin.zip
 
       - name: Compile and run the tests
+        shell: bash
         run: |
           kotlinc/bin/kotlinc app/src/main/java/com/hmclash/audiolab/core/*.kt tests/CoreTest.kt -include-runtime -d core-test.jar
-          java -jar core-test.jar | tee core-test.log
+          java -jar core-test.jar 2>&1 | tee core-test.log
           tail -n 3 core-test.log
+
+      - name: Show failed checks in the Annotations panel
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f core-test.log ]; then
+            grep -E 'FAIL' core-test.log | head -10 | while IFS= read -r line; do echo "::error::${line}"; done
+          fi
 
   build:
     name: Build debug APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -52,7 +62,8 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install SDK platform and build tools
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+        shell: bash
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -70,6 +81,23 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Show the build errors in the Annotations panel
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f build.log ]; then
+            {
+              echo '### Build failed - last lines of the log'
+              echo '```'
+              tail -n 150 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            { grep -E '^e: ' build.log | sed -E 's#file:///home/runner/work/[^/]+/[^/]+/##' | head -10
+              grep -E -A3 'What went wrong' build.log | head -8
+              grep -E 'Could not resolve|requires libraries and applications' build.log | head -3
+            } | while IFS= read -r line; do echo "::error::${line}"; done
+          fi
+
       - name: Upload build log (only if the build failed)
         if: failure()
         uses: actions/upload-artifact@v4
@@ -84,7 +112,7 @@ jobs:
     name: Publish GitHub Release (tags only)
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
         with:

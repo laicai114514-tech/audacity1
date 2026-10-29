@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.hmclash.audiolab"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.hmclash.audiolab"
