@@ -34,6 +34,14 @@ jobs:
           channel: stable
           cache: true
 
+      # 项目固定要 NDK 28.2.13676358；runner 自带的版本不对，且会占着 ANDROID_NDK_HOME
+      - name: 安装 NDK 28.2.13676358
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
       # 本机引擎（APK 里自带的运行时），必须先构建
       - name: 构建 arm64 运行时
         run: runtime/build-runtime.sh arm64-v8a
