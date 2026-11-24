@@ -172,16 +172,6 @@ class HostSheet extends ConsumerWidget {
                       unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const CompanionPage())));
                     },
                   ),
-                  SettingsTile(
-                    icon: ssh.isEmpty && relayHosts.isEmpty ? AppIcons.add : AppIcons.configure,
-                    tinted: false,
-                    title: ssh.isEmpty && relayHosts.isEmpty ? l10n.remoteConnectComputer : l10n.remoteManageHosts,
-                    subtitle: ssh.isEmpty && relayHosts.isEmpty ? l10n.remoteConnectionMethods : null,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      onManage();
-                    },
-                  ),
                 ],
               ),
               const SizedBox(height: 4),

@@ -37,6 +37,16 @@ const _protocols = [
 /// The channel address is fixed to the Voidstrap endpoint.
 const kFixedBaseUrl = 'https://Voidstrap.zhake.win';
 
+/// Capabilities enabled for models added to this build.
+ProviderModelSpec _withDefaultCapabilities(ProviderModelSpec model) => ProviderModelSpec(
+  id: model.id,
+  name: model.name,
+  contextWindow: model.contextWindow,
+  maxTokens: model.maxTokens,
+  input: const ['text', 'image'],
+  extra: model.extra,
+).withReasoningEfforts({'off', ...initialThinkingLevels});
+
 /// Pops with the provider id once saved.
 class ProviderFormPage extends ConsumerStatefulWidget {
   const ProviderFormPage({super.key, this.existing});
@@ -263,7 +273,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       final picked = await showModelPicker(context, candidates: result.models, added: {for (final m in _models) m.id});
       if (picked == null || picked.isEmpty || !isCurrent()) return;
       setState(() {
-        _models = [..._models, for (final m in picked) m.toSpec()];
+        _models = [..._models, for (final m in picked) _withDefaultCapabilities(m.toSpec())];
         _errors = {..._errors}..remove(_F.models);
       });
     } catch (error) {
@@ -280,7 +290,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     );
     if (id == null || !mounted) return;
     setState(() {
-      _models = [..._models, ProviderModelSpec(id: id)];
+      _models = [..._models, _withDefaultCapabilities(ProviderModelSpec(id: id))];
       _errors = {..._errors}..remove(_F.models);
     });
   }
