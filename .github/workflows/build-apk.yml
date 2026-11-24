@@ -1,0 +1,75 @@
+name: 构建APK
+
+# 只在手动点 "Run workflow" 时运行，推送代码不会触发。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 构建模式（release 失败时改选 debug）
+        type: choice
+        default: release
+        options: [release, debug]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DSH_MAVEN_MIRRORS: 0   # 海外 runner 不用阿里云镜像
+    steps:
+      # 机器默认只剩十几 GB，这个项目会写满（"设备上无剩余空间"），先清掉用不到的大块软件
+      - name: 释放磁盘空间
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk \
+            /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift \
+            /usr/local/share/powershell /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          sudo apt-get clean || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      # 网页上传会丢失脚本的执行权限（退出码 126），这里统一补上
+      - name: 补执行权限
+        run: find . -name '*.sh' -not -path './.git/*' -exec chmod +x {} +
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+
+      # 项目固定要 NDK 28.2.13676358；runner 自带的版本不对，且会占着 ANDROID_NDK_HOME
+      - name: 安装 NDK 28.2.13676358
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      # 本机引擎（APK 里自带的运行时），必须先构建
+      - name: 构建 arm64 运行时
+        run: runtime/build-runtime.sh arm64-v8a
+
+      - name: 检查运行时
+        run: python3 -I tooling/check_runtime_bundle.py arm64
+
+      - name: Flutter 依赖
+        working-directory: app
+        run: flutter pub get --enforce-lockfile
+
+      # 没有签名密钥时会自动用 debug 签名，可以直接安装
+      - name: 编译 APK
+        run: tooling/build-apk.sh -f arm64 --no-companion --${{ inputs.mode }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-go-apk
+          path: app/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
