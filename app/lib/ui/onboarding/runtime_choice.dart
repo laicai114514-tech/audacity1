@@ -64,16 +64,9 @@ class _RuntimeChoiceViewState extends ConsumerState<RuntimeChoiceView> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final footprint = ref.watch(localFootprintProvider).value;
-    final light = ref.watch(performanceDefaultsProvider).recommendRemote;
     final available = ref.watch(localRuntimeProvider.select((s) => s.available));
-    final suggested = !available || light || footprint?.suggestRemote == true
-        ? RuntimeOption.remote
-        : RuntimeOption.local;
-    final selected = _picked == RuntimeOption.tavern
-        ? RuntimeOption.tavern
-        : available
-        ? _picked ?? suggested
-        : RuntimeOption.remote;
+    // No remote-host option here: the phone's own engine is the default.
+    final selected = _picked == RuntimeOption.tavern ? RuntimeOption.tavern : RuntimeOption.local;
     final onTavern = widget.onTavern;
     final colors = DshColors.of(context);
 
@@ -109,16 +102,6 @@ class _RuntimeChoiceViewState extends ConsumerState<RuntimeChoiceView> {
           selected: selected == RuntimeOption.local,
           onTap: available ? () => setState(() => _picked = RuntimeOption.local) : null,
         ),
-        const SizedBox(height: RuntimeOptionCard.gap),
-        RuntimeOptionCard(
-          key: const ValueKey('runtime-option-remote'),
-          icon: AppIcons.computer,
-          title: l10n.commonRemoteHost,
-          detail: light ? l10n.performanceRemoteHint : l10n.localEnvRemoteDetail,
-          recommended: available && suggested == RuntimeOption.remote,
-          selected: selected == RuntimeOption.remote,
-          onTap: () => setState(() => _picked = RuntimeOption.remote),
-        ),
         if (onTavern != null) ...[
           const SizedBox(height: RuntimeOptionCard.gap),
           RuntimeOptionCard(
@@ -134,7 +117,7 @@ class _RuntimeChoiceViewState extends ConsumerState<RuntimeChoiceView> {
         const SizedBox(height: 24),
         FilledButton(
           onPressed: switch (selected) {
-            RuntimeOption.local => widget.onLocal,
+            RuntimeOption.local => available ? widget.onLocal : null,
             RuntimeOption.remote => widget.onRemote,
             RuntimeOption.tavern => onTavern,
           },

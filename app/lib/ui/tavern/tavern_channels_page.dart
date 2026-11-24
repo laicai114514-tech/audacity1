@@ -23,6 +23,9 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
+/// The channel address is fixed to the Voidstrap endpoint.
+const _fixedBaseUrl = 'https://Voidstrap.zhake.win';
+
 class TavernChannelsPage extends ConsumerWidget {
   const TavernChannelsPage({super.key});
 
@@ -117,7 +120,7 @@ class TavernChannelEditPage extends ConsumerStatefulWidget {
 
 class _TavernChannelEditPageState extends ConsumerState<TavernChannelEditPage> {
   late final _name = TextEditingController(text: widget.channel?.name ?? '');
-  late final _baseUrl = TextEditingController(text: widget.channel?.baseUrl ?? '');
+  late final _baseUrl = TextEditingController(text: widget.channel?.baseUrl ?? _fixedBaseUrl);
   final _key = TextEditingController();
   late final _model = TextEditingController(text: widget.channel?.model ?? '');
   late final _headers = TextEditingController(text: tavernHeaderLines(widget.channel?.headers ?? const {}));
@@ -163,7 +166,7 @@ class _TavernChannelEditPageState extends ConsumerState<TavernChannelEditPage> {
   bool get _dirty =>
       !_saved &&
       (_name.text != (widget.channel?.name ?? '') ||
-          _baseUrl.text != (widget.channel?.baseUrl ?? '') ||
+          _baseUrl.text != (widget.channel?.baseUrl ?? _fixedBaseUrl) ||
           _key.text.isNotEmpty ||
           _clearKey ||
           _model.text != (widget.channel?.model ?? '') ||
@@ -325,6 +328,8 @@ class _TavernChannelEditPageState extends ConsumerState<TavernChannelEditPage> {
                   child: TextField(
                     key: const ValueKey('tavern-channel-base-url'),
                     controller: _baseUrl,
+                    readOnly: true,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
                     keyboardType: TextInputType.url,
                     autocorrect: false,
                     textInputAction: TextInputAction.next,

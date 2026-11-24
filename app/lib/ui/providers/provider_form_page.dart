@@ -410,6 +410,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                       child: TextField(
                         controller: _baseUrl,
                         readOnly: true,
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
                         keyboardType: TextInputType.url,
                         autocorrect: false,
                         // Android adds a password variation when suggestions are disabled.

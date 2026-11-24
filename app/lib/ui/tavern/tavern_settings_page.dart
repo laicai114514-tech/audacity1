@@ -95,16 +95,6 @@ List<Widget> tavernSettingsGroups(BuildContext context, WidgetRef ref) {
     children: [
       ...tavernModelRows(context, ref, keyPrefix: 'tavern'),
       const TavernAuxiliaryTile(),
-      // An added channel's key is on that channel.
-      if (settings.activeChannel == null)
-        SettingsTile(
-          key: const ValueKey('tavern-key'),
-          icon: hasKey ? AppIcons.apiKey : AppIcons.noApiKey,
-          title: l10n.tavernApiKey,
-          value: Text(hasKey ? l10n.tavernApiKeySet : l10n.tavernApiKeyMissing),
-          onTap: () =>
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ApiKeyPage(onboarding: false))),
-        ),
     ],
   );
   final generating = SettingsSection(

@@ -27,7 +27,6 @@ import '../settings/index/spots.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import 'new_chat_defaults_card.dart';
 import 'provider_detail_page.dart';
 import 'provider_form_page.dart';
 import 'provider_widgets.dart';
@@ -48,6 +47,12 @@ class ProvidersPage extends ConsumerWidget {
     final view = ref.watch(providerListViewProvider);
     final snapshot = view.authoritative ? async.value : null;
     final summary = _summary(ref, conn, snapshot);
+    // This page is just the add-channel form (fixed Voidstrap address); once
+    // the engine is reachable, show it directly. A channel added before is
+    // opened for editing instead.
+    if (!view.readOnly && snapshot != null && snapshot.supported) {
+      return ProviderFormPage(existing: snapshot.providers.isEmpty ? null : snapshot.providers.first);
+    }
     return AppPage.list(
       title: l10n.engineProvidersTitle,
       subtitle: view.readOnly && (view.value != null || snapshot != null)
@@ -56,7 +61,6 @@ class ProvidersPage extends ConsumerWidget {
           ? null
           : Text(summary),
       children: [
-        const NewChatDefaultsCard(),
         if (view.value?.supported == false)
           FeatureMessage(
             icon: AppIcons.unsupported,

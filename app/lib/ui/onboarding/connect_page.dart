@@ -241,10 +241,12 @@ class _Choose extends StatelessWidget {
     return OnboardingScaffold(
       children: [
         const Spacer(),
+        // Voidstrap banner: logo and name side by side.
+        Image.asset('assets/brand/voidstrap_banner.png', width: double.infinity, fit: BoxFit.fitWidth),
         if (state.failure case final failure?) ...[const SizedBox(height: 16), SignInFailureCard(failure: failure)],
         const Spacer(flex: 2),
         const SizedBox(height: 24),
-        FilledButton(onPressed: onOther, child: const Text('VoidstrapKey登录')),
+        FilledButton(onPressed: onOther, child: const Text('添加API Key')),
         const SizedBox(height: 6),
         Row(
           children: [
