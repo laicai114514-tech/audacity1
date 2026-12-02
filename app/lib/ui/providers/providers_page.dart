@@ -47,9 +47,9 @@ class ProvidersPage extends ConsumerWidget {
     final view = ref.watch(providerListViewProvider);
     final snapshot = view.authoritative ? async.value : null;
     final summary = _summary(ref, conn, snapshot);
-    // This page is just the add-channel form (fixed Voidstrap address); once
-    // the engine is reachable, show it directly. A channel added before is
-    // opened for editing instead.
+    // This page is just the add-channel form (the Voidstrap address is only the
+    // default, any other one may be typed); once the engine is reachable, show
+    // it directly. A channel added before is opened for editing instead.
     if (!view.readOnly && snapshot != null && snapshot.supported) {
       return ProviderFormPage(existing: snapshot.providers.isEmpty ? null : snapshot.providers.first);
     }

@@ -30,12 +30,21 @@ abstract final class AppInfo {
   static String get slogan => appL10n.appSlogan;
 
   /// The original DSH Go author and their personal profiles, not project pages.
-  static const author = 'VoidStrap';
+  static const author = '𝕏ℍ𝕄∅ℂℂ𝕃';
   static const authorBilibiliName = 'ccchimneyyy';
   static const authorBilibiliUrl = 'https://b23.tv/9WBns6Y';
   static const authorXHandle = '@cccch1mneyyyy';
   static const authorXUrl = 'https://x.com/cccch1mneyyyy';
   static const authorGithubUrl = 'https://github.com/ccch1mneyyy';
+
+  /// Where the app's users gather: the QQ group, the Telegram channel and the
+  /// site. Shown on the About page; a tap opens whichever app handles the URL.
+  static const qqGroupNumber = '1135102914';
+  static const qqGroupUrl = 'https://qm.qq.com/q/SnC9Qw0Eg2';
+  static const telegramChannelUrl = 'https://t.me/VoidstrapChannel';
+  static const website = 'voidstrap.shop';
+  static const websiteUrl = 'https://$website';
+  static const defaultProviderBaseUrl = website;
 
   static const deepseekPlatform = 'https://platform.deepseek.com/api_keys';
   static const remoteConsole = 'https://dsh.r2049.cn/app';

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../state/app_info.dart';
 import '../../state/providers_state.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
@@ -34,8 +35,14 @@ const _protocols = [
   PillSegment(ProviderApi.openaiResponses, 'Responses'),
 ];
 
-/// The channel address is fixed to the Voidstrap endpoint.
-const kFixedBaseUrl = 'https://Voidstrap.zhake.win';
+/// Where a channel points when no address is typed: the Voidstrap endpoint,
+/// stated in the empty field as 「(默认地址: …)」. Any other address may be
+/// typed instead.
+const kDefaultBaseUrl = 'https://${AppInfo.defaultProviderBaseUrl}';
+
+/// The grey 「(默认地址: …)」 the Base URL shows while it is empty, and the
+/// address a save or a discovery falls back to.
+const _defaultAddressNote = '(默认地址:${AppInfo.defaultProviderBaseUrl})';
 
 /// Capabilities enabled for models added to this build.
 ProviderModelSpec _withDefaultCapabilities(ProviderModelSpec model) => ProviderModelSpec(
@@ -72,7 +79,7 @@ class _HeaderDraft {
 
 class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldPaste<ProviderFormPage> {
   late final _name = TextEditingController(text: widget.existing?.displayName ?? '');
-  late final _baseUrl = TextEditingController(text: widget.existing?.baseUrl ?? kFixedBaseUrl);
+  late final _baseUrl = TextEditingController(text: widget.existing?.baseUrl ?? '');
   final _key = TextEditingController();
   late ProviderApi _api = widget.existing?.api ?? ProviderApi.openaiCompletions;
   late List<ProviderModelSpec> _models = [...?widget.existing?.models];
@@ -104,6 +111,10 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   final _fieldKeys = {for (final f in _F.values) f: GlobalKey()};
 
   bool get _isEdit => _editing != null;
+
+  /// The address this form works with: what was typed, or the default while
+  /// the field is empty. The field itself stays empty so the grey hint shows.
+  String get _address => _baseUrl.text.trim().isEmpty ? kDefaultBaseUrl : _baseUrl.text;
 
   /// A stored base is authoritative until its address or protocol is edited.
   String _baseUrlForRequest(String raw, ProviderApi api) {
@@ -229,7 +240,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
         ? context.l10n.engineProviderKeyFirst
         : providerKeyError(key, required: false);
     final errors = <_F, String>{
-      _F.baseUrl: ?baseUrlError(_baseUrl.text),
+      _F.baseUrl: ?baseUrlError(_address),
       _F.key: ?keyError,
       _F.headers: ?_headersError(),
     };
@@ -240,7 +251,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     final expectedHeaders = _headersSignature();
     final headers = _headersForRequest();
     var expectedUrl = _baseUrl.text;
-    final url = _baseUrlForRequest(expectedUrl, api);
+    final url = _baseUrlForRequest(_address, api);
     bool isCurrent() =>
         mounted &&
         identical(ref.read(providerBackendProvider), backend) &&
@@ -313,7 +324,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     FocusManager.instance.primaryFocus?.unfocus();
     final key = normalizeProviderKey(_key.text);
     final errors = <_F, String>{
-      _F.baseUrl: ?baseUrlError(_baseUrl.text),
+      _F.baseUrl: ?baseUrlError(_address),
       _F.key: ?providerKeyError(key, required: !_isEdit),
       _F.headers: ?_headersError(),
       if (_models.isEmpty) _F.models: context.l10n.engineProviderNeedModel,
@@ -324,7 +335,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     final draft = ProviderDraft(
       name: _name.text,
       api: _api,
-      baseUrl: _baseUrlForRequest(_baseUrl.text, _api),
+      baseUrl: _baseUrlForRequest(_address, _api),
       apiKey: key,
       models: _models,
       headers: _headersForRequest(),
@@ -369,7 +380,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       final p? => snapshot?.keyStored(p) ?? p.apiKeyEnv != null,
       null => false,
     };
-    final anthropic = _api == ProviderApi.anthropicMessages;
     final busy = _saving || _discovering;
     final modelsMessage = _errors[_F.models] ?? _modelsError;
 
@@ -419,8 +429,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                       helper: _errors[_F.baseUrl] == null ? _baseUrlNote : null,
                       child: TextField(
                         controller: _baseUrl,
-                        readOnly: true,
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
                         keyboardType: TextInputType.url,
                         autocorrect: false,
                         // Android adds a password variation when suggestions are disabled.
@@ -431,7 +439,10 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                           _edited(_F.baseUrl);
                         },
                         decoration: InputDecoration(
-                          hintText: anthropic ? 'https://api.example.com' : 'https://api.example.com/v1',
+                          // Grey, in the field: the address a channel points at
+                          // while this box is left empty. Any other one may be
+                          // typed here instead.
+                          hintText: _defaultAddressNote,
                           error: _errors[_F.baseUrl] == null ? null : const SizedBox.shrink(),
                         ),
                       ),

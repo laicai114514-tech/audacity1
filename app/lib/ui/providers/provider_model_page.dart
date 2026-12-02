@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/providers_state.dart';
+import '../chat/model_sheet.dart' show effortLabel;
 import '../common/discard_guard.dart';
 import '../common/expand_reveal.dart';
 import '../common/smooth_size.dart';
@@ -72,17 +73,15 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
   late final _maxOutputText = TextEditingController(text: _format(_maxOutput));
 
   late final bool _initialImages = _model.acceptsImages(routeDefault: widget.defaults.input);
-  late bool _images = _model.input == null || _model.input!.isEmpty ? true : _initialImages;
+  late bool _images = _initialImages;
 
   /// What the entry declared when the page opened, `off` included.
   late final Set<String> _initialLevels = _model.thinks ? _model.thinkingLevels.toSet() : const {};
-  late bool _thinking = _model.extra.containsKey('reasoningEfforts') ? _model.thinks : true;
+  late bool _thinking = _model.thinks;
 
   /// The levels beyond `off` the model offers. Kept while thinking is off, so
   /// switching it back on restores them.
-  late Set<String> _levels = _thinking && _initialLevels.isEmpty
-      ? {...initialThinkingLevels}
-      : ({..._initialLevels}..remove('off'));
+  late Set<String> _levels = {..._initialLevels}..remove('off');
 
   /// Whether the picker also offers 不思考: yes for a model set up here; one
   /// declared elsewhere without `off` (a model that always thinks) keeps that.
@@ -117,12 +116,10 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
       name: name.isEmpty ? null : name,
       contextWindow: _context,
       maxTokens: _maxOutput,
-      input: _model.input != null && _model.input!.isNotEmpty && _images == _initialImages
-          ? _model.input
-          : (_images ? const ['text', 'image'] : const ['text']),
-      extra: {..._model.extra, if (!_thinking) 'reasoningEfforts': false},
+      input: _images == _initialImages ? _model.input : (_images ? const ['text', 'image'] : const ['text']),
+      extra: _model.extra,
     );
-    if (_thinking && !setEquals(_declared, _initialLevels)) spec = spec.withReasoningEfforts(_declared);
+    if (!setEquals(_declared, _initialLevels)) spec = spec.withReasoningEfforts(_declared);
     return spec;
   }
 
@@ -443,7 +440,7 @@ class _LevelList extends StatelessWidget {
         const SizedBox(height: FormFieldLabel.gap),
         for (final level in offeredThinkingLevels)
           LevelRow(
-            label: level,
+            label: effortLabel(level),
             checked: selected.contains(level),
             onTap: onToggle == null ? null : () => onToggle!(level),
           ),

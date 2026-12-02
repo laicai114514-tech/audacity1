@@ -52,8 +52,13 @@ import '../../shell/golden_harness.dart';
 /// Rows that carry no spot on purpose, by page: a choice in a list (the
 /// list's spot covers it) or a row that only shows for a moment.
 final Map<SettingsPageId, List<String Function(L10n)>> _unlisted = {
-  // The author's profiles are links, not settings to look up.
-  SettingsPageId.about: [(_) => AppInfo.author, (l) => l.hubAboutBilibili, (l) => l.hubAboutX, (l) => l.hubAboutGithub],
+  // The author and where the app's users gather are links, not settings to look up.
+  SettingsPageId.about: [
+    (_) => AppInfo.author,
+    (_) => 'QQ群 ${AppInfo.qqGroupNumber}',
+    (_) => 'Telegram 官方频道',
+    (_) => '网站 ${AppInfo.website}',
+  ],
   SettingsPageId.performance: [
     (l) => l.performanceAuto,
     (l) => l.performanceFull,

@@ -463,15 +463,16 @@ void main() {
       await _open(tester, backend);
       await tester.tap(find.text('保存'));
       await settle(tester);
-      expect(find.text('填写 Base URL'), findsOneWidget);
+      // An empty Base URL is not an error: the field falls back to the default.
+      expect(find.text('填写 Base URL'), findsNothing);
       expect(find.text('填写 API Key'), findsOneWidget);
       expect(find.text('至少添加一个模型'), findsOneWidget);
       expect(backend.callNames.where((c) => c != 'read'), isEmpty);
 
       // Typing clears that field's error only.
-      await _type(tester, 'Base URL', 'https://gw.example.com/v1');
-      expect(find.text('填写 Base URL'), findsNothing);
-      expect(find.text('填写 API Key'), findsOneWidget);
+      await _type(tester, 'API Key', 'sk-123');
+      expect(find.text('填写 API Key'), findsNothing);
+      expect(find.text('至少添加一个模型'), findsOneWidget);
     });
 
     testWidgets('a bad URL or a pasted env line is refused in place', (tester) async {
@@ -494,13 +495,15 @@ void main() {
       expect(backend.callNames, isNot(contains('discover')));
     });
 
-    testWidgets('the protocol switches the Base URL placeholder; no helper lines', (tester) async {
+    testWidgets('the Base URL states the default address and stays editable', (tester) async {
       await _open(tester, FakeProviderBackend());
-      String? hint() => tester.widget<TextField>(_field('Base URL')).decoration!.hintText;
-      expect(hint(), 'https://api.example.com/v1');
+      final field = tester.widget<TextField>(_field('Base URL'));
+      expect(field.readOnly, isFalse);
+      expect(field.decoration!.hintText, '(默认地址:voidstrap.shop)');
+      // The protocol does not change the address a channel points at.
       await tester.tap(find.text('Anthropic'));
       await settle(tester);
-      expect(hint(), 'https://api.example.com');
+      expect(tester.widget<TextField>(_field('Base URL')).decoration!.hintText, '(默认地址:voidstrap.shop)');
       expect(find.textContaining('Keystore'), findsNothing);
       expect(find.textContaining('/v1 结尾'), findsNothing);
     });

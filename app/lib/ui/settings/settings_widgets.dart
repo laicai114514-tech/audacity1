@@ -121,6 +121,7 @@ class SettingsTile extends StatelessWidget {
     this.onTap,
     this.tint = 0,
     this.danger = false,
+    this.titleColor,
     this.chevron,
     this.tinted = true,
     this.titleMaxLines,
@@ -145,6 +146,9 @@ class SettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final int tint;
   final bool danger;
+
+  /// Title ink when [danger] is off: a link row says so in the accent colour.
+  final Color? titleColor;
 
   /// Defaults to "has onTap and no trailing".
   final bool? chevron;
@@ -197,7 +201,9 @@ class SettingsTile extends StatelessWidget {
                         title,
                         maxLines: titleMaxLines,
                         overflow: titleMaxLines == null ? null : TextOverflow.ellipsis,
-                        style: settingsTitleStyle(context)?.copyWith(color: danger ? colors.danger : scheme.onSurface),
+                        style: settingsTitleStyle(
+                          context,
+                        )?.copyWith(color: danger ? colors.danger : titleColor ?? scheme.onSurface),
                       ),
                       if (subtitle case final sub?) ...[
                         const SizedBox(height: 1),

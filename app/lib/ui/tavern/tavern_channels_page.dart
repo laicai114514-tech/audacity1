@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../state/app_info.dart';
 import '../../state/provider_keys.dart';
 import '../../state/providers_state.dart';
 import '../../tavern/tavern_channels.dart';
@@ -23,8 +24,9 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// The channel address is fixed to the Voidstrap endpoint.
-const _fixedBaseUrl = 'https://Voidstrap.zhake.win';
+/// The address a new tavern channel points at: the Voidstrap endpoint. Any
+/// other OpenAI-compatible one may be typed instead.
+const _fixedBaseUrl = 'https://${AppInfo.defaultProviderBaseUrl}';
 
 class TavernChannelsPage extends ConsumerWidget {
   const TavernChannelsPage({super.key});
@@ -328,10 +330,10 @@ class _TavernChannelEditPageState extends ConsumerState<TavernChannelEditPage> {
                   child: TextField(
                     key: const ValueKey('tavern-channel-base-url'),
                     controller: _baseUrl,
-                    readOnly: true,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
                     keyboardType: TextInputType.url,
                     autocorrect: false,
+                    // Android adds a password variation when suggestions are disabled.
+                    enableSuggestions: true,
                     textInputAction: TextInputAction.next,
                     onChanged: (_) {
                       if (_baseUrlError != null) setState(() => _baseUrlError = null);

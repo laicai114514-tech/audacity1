@@ -43,7 +43,7 @@ Providers come in three groups:
 `Settings › Models › Add provider`
 
 1. Under **Compatible protocol**, choose OpenAI, Anthropic or Responses, as the service's docs say.
-2. Enter the Base URL and API key. A new provider needs an API key. **Name** is optional; it defaults to the domain in the URL.
+2. Enter the Base URL and API key. A new provider needs an API key. **Name** is optional; it defaults to the domain in the URL. The Base URL may be left empty: it then uses the default address shown in the field (`voidstrap.shop`), and any other service's address works too.
 3. Tap **Fetch models** and select the models you want. If the service lists none, tap **Add manually** and enter the **Model ID**.
 4. Add at least one model, then tap **Save**.
 

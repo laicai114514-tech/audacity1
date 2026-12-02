@@ -1,5 +1,6 @@
-// About DSH Go: app information, the original author and personal profiles,
-// then the brand mark, slogan and unofficial-app disclaimer.
+// About DSH Go: app information, the author, then the community links (QQ
+// group, Telegram channel, site), then the brand mark, slogan and
+// unofficial-app disclaimer.
 
 import 'dart:async';
 
@@ -48,7 +49,9 @@ class AboutPage extends ConsumerWidget {
           title: l10n.hubAboutAuthor,
           children: [
             const SettingsTile(title: AppInfo.author),
-            _authorLink(context, ref, 'about-website', 'Voidstrap.zhake.win', null, 'https://Voidstrap.zhake.win'),
+            _authorLink(context, ref, 'about-qq-group', 'QQ群 ${AppInfo.qqGroupNumber}', AppInfo.qqGroupUrl),
+            _authorLink(context, ref, 'about-telegram', 'Telegram 官方频道', AppInfo.telegramChannelUrl),
+            _authorLink(context, ref, 'about-website', '网站 ${AppInfo.website}', AppInfo.websiteUrl),
           ],
         ),
         Padding(
@@ -75,17 +78,20 @@ class AboutPage extends ConsumerWidget {
     );
   }
 
-  Widget _authorLink(BuildContext context, WidgetRef ref, String key, String title, String? handle, String url) =>
-      Semantics(
-        link: true,
-        child: SettingsTile(
-          key: ValueKey(key),
-          title: title,
-          subtitle: handle,
-          trailing: Icon(AppIcons.openExternal, size: 18, color: DshColors.of(context).textTertiary),
-          onTap: () => unawaited(_openAuthorLink(context, ref, Uri.parse(url))),
-        ),
-      );
+  /// A link row: its title in the accent colour, the address under it, and the
+  /// tap hands the URL to whatever app claims it — the QQ group's `qm.qq.com`
+  /// page opens QQ when QQ is installed, the channel and site open the browser.
+  Widget _authorLink(BuildContext context, WidgetRef ref, String key, String title, String url) => Semantics(
+    link: true,
+    child: SettingsTile(
+      key: ValueKey(key),
+      title: title,
+      subtitle: url,
+      titleColor: Theme.of(context).colorScheme.primary,
+      trailing: Icon(AppIcons.openExternal, size: 18, color: DshColors.of(context).textTertiary),
+      onTap: () => unawaited(_openAuthorLink(context, ref, Uri.parse(url))),
+    ),
+  );
 
   Future<void> _openAuthorLink(BuildContext context, WidgetRef ref, Uri url) async {
     final l10n = context.l10n;

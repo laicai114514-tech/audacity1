@@ -11,6 +11,7 @@ import '../../state/android_features.dart';
 import '../../state/ask_ai.dart' show askAiAvailableProvider;
 import '../../state/balance_state.dart';
 import '../../state/connection_state.dart';
+import '../../state/engine_settings_state.dart';
 import '../../state/features_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/phone_state.dart';
@@ -18,6 +19,7 @@ import '../../state/plugins_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/system_actions_state.dart';
+import '../../state/ui_mode_state.dart';
 import '../../state/update_state.dart';
 import '../account/account_page.dart';
 import '../account/account_widgets.dart';
@@ -29,6 +31,7 @@ import '../common/status_chip.dart';
 import '../engine/engine_screen.dart';
 import '../engine/engine_status.dart';
 import '../engine_settings/engine_settings_hub.dart';
+import '../engine_settings/web_search_page.dart';
 import 'media_settings_page.dart';
 import '../features/feature_format.dart' show permissionName;
 import '../features/permission_page.dart';
@@ -51,14 +54,17 @@ import 'about_page.dart';
 import 'appearance/appearance_page.dart';
 import 'background_guide_page.dart';
 import 'diagnostics_page.dart';
+import 'interface_page.dart';
 import 'language_tile.dart';
 import 'linux_environment_page.dart';
 import 'notification_settings.dart';
 import 'performance_page.dart';
 import 'personalization_page.dart';
+import 'privacy_page.dart';
 import 'search/settings_search_page.dart';
 import 'settings_widgets.dart';
 import 'system_access_page.dart';
+import 'voice_settings_page.dart';
 
 /// One hue per group on the hub: rows of a group share it.
 abstract final class SettingsHues {
@@ -91,6 +97,7 @@ class SettingsScreen extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     final android = ref.watch(androidSystemFeaturesProvider);
     final ios = ref.watch(operatingSystemProvider) == 'ios';
+    final uiMode = ref.watch(uiModeProvider.select((s) => s.mode));
     final host = ref.watch(activeHostProvider);
     Widget? text(String? value, {Color? color}) =>
         value == null ? null : Text(value, style: color == null ? null : TextStyle(color: color));
@@ -110,9 +117,15 @@ class SettingsScreen extends ConsumerWidget {
         ? l10n.pluginsTurnedOn
         : l10n.hubValueOneStep;
     final plugins = ref.watch(installedPluginsProvider.select((s) => s.value?.length));
+    // Read only once the host's settings are at hand: the hub asks for nothing.
+    final search = ref.exists(engineSettingsProvider) ? ref.watch(engineSettingsProvider).value : null;
+    final newApi = search == null
+        ? null
+        : search.valueOf(const FieldRef(WebSearchSettingsPage.webNs, ['searchProvider'])) == 'deepseek-search-api';
     // 通用. HarmonyOS has no battery exemption to report.
     final exempt = android ? ref.watch(batteryExemptProvider).value : null;
     // 主机.
+    final ssh = ref.watch(hostsProvider.select((s) => s.ssh.length));
     final hostName = host.isLocal ? l10n.commonThisPhone : ref.watch(hostNameProvider(host)) ?? l10n.commonRemoteHost;
     // 帮助与关于.
     final update = ref.watch(appUpdateProvider);
@@ -177,6 +190,13 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => _push(context, const SystemActionsPage()),
               ),
             SettingsTile(
+              icon: AppIcons.webSearch,
+              tint: SettingsHues.abilities,
+              spot: SettingsIndex.entry(SettingsPageId.webSearch),
+              value: text(newApi == null ? null : (newApi ? l10n.engineSearchNewApiBadge : l10n.commonDefault)),
+              onTap: () => _push(context, const WebSearchSettingsPage()),
+            ),
+            SettingsTile(
               icon: AppIcons.generateMedia,
               tint: SettingsHues.abilities,
               spot: SettingsIndex.entry(SettingsPageId.media),
@@ -224,8 +244,16 @@ class SettingsScreen extends ConsumerWidget {
         SettingsSection(
           title: l10n.hubGroupGeneral,
           children: [
+            SettingsTile(
+              icon: AppIcons.swap,
+              tint: SettingsHues.general,
+              spot: SettingsIndex.entry(SettingsPageId.interface),
+              value: Text(uiMode.label),
+              onTap: () => _push(context, const InterfacePage()),
+            ),
             const LanguageSettingsTile(tint: SettingsHues.general),
             const NotificationSettingsTile(tint: SettingsHues.general),
+            const VoiceSettingsTile(tint: SettingsHues.general),
             const PerformanceSettingsTile(tint: SettingsHues.general),
             SettingsTile(
               icon: AppIcons.keepAlive,
@@ -243,6 +271,12 @@ class SettingsScreen extends ConsumerWidget {
               spot: SettingsIndex.entry(SettingsPageId.systemAccess),
               onTap: () => _push(context, const SystemAccessPage()),
             ),
+            SettingsTile(
+              icon: AppIcons.privacy,
+              tint: SettingsHues.general,
+              spot: SettingsIndex.entry(SettingsPageId.privacy),
+              onTap: () => _push(context, const PrivacyPage()),
+            ),
           ],
         ),
         SettingsSection(
@@ -254,6 +288,13 @@ class SettingsScreen extends ConsumerWidget {
               spot: SettingsIndex.entry(SettingsPageId.engine),
               value: StatusChip(tone: engine.tone, label: engine.label),
               onTap: () => _push(context, const EngineScreen()),
+            ),
+            SettingsTile(
+              icon: AppIcons.remoteHosts,
+              tint: SettingsHues.hosts,
+              spot: SettingsIndex.entry(SettingsPageId.remote),
+              value: ssh == 0 ? null : Text(l10n.hubValueHosts(ssh)),
+              onTap: () => _push(context, const RemoteScreen()),
             ),
             SettingsTile(
               icon: AppIcons.configure,
