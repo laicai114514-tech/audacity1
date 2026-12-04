@@ -12602,6 +12602,12 @@ abstract class L10n {
   /// **'默认地址'**
   String get engineProviderDefaultUrl;
 
+  /// No description provided for @engineProviderFillDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'填入'**
+  String get engineProviderFillDefault;
+
   /// No description provided for @engineProviderKeyNotRequired.
   ///
   /// In zh, this message translates to:

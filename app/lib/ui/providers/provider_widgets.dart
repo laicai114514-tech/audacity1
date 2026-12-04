@@ -276,6 +276,39 @@ class FormSmallButton extends StatelessWidget {
   );
 }
 
+/// The default address offered under an editable URL field: the address on the
+/// field's own edge, then a key that writes it into the field in one tap. The
+/// address is stated under the field, never inside it, so a typed value stays
+/// readable.
+class FormDefaultAddressRow extends StatelessWidget {
+  const FormDefaultAddressRow({super.key, required this.address, required this.onFill});
+
+  final String address;
+  final VoidCallback onFill;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: FormFieldLabel.indent),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${context.l10n.engineProviderDefaultUrl}: $address',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: DshColors.of(context).textTertiary),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FormSmallButton(label: context.l10n.engineProviderFillDefault, onPressed: onFill),
+        ],
+      ),
+    );
+  }
+}
+
 /// The form page's bottom bar: the primary action stays above the page (and
 /// above the keyboard) over a soft fade of the page background.
 class FormBottomBar extends StatelessWidget {

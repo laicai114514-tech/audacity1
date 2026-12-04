@@ -6720,6 +6720,9 @@ class L10nZh extends L10n {
   String get engineProviderDefaultUrl => '默认地址';
 
   @override
+  String get engineProviderFillDefault => '填入';
+
+  @override
   String get engineProviderKeyNotRequired => '不需要';
 
   @override

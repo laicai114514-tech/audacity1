@@ -3801,6 +3801,7 @@
   "engineProviderHeaderDuplicate": "请求头名称重复（不区分大小写）",
   "engineProviderHeaderInvalidValue": "请求头值只能包含单行 Latin-1 文本，不支持换行或控制字符（制表符除外）",
   "engineProviderDefaultUrl": "默认地址",
+  "engineProviderFillDefault": "填入",
   "engineProviderKeyNotRequired": "不需要",
   "engineProviderNoModels": "还没有模型",
   "engineProviderWebConfigured": "这个渠道在网页版里配置，这里只能查看和删除",

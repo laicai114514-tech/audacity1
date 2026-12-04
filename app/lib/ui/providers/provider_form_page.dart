@@ -36,13 +36,9 @@ const _protocols = [
 ];
 
 /// Where a channel points when no address is typed: the Voidstrap endpoint,
-/// stated in the empty field as 「(默认地址: …)」. Any other address may be
-/// typed instead.
+/// offered under the field as 「默认地址: …」 with a key that fills it in. Any
+/// other address may be typed instead.
 const kDefaultBaseUrl = 'https://${AppInfo.defaultProviderBaseUrl}';
-
-/// The grey 「(默认地址: …)」 the Base URL shows while it is empty, and the
-/// address a save or a discovery falls back to.
-const _defaultAddressNote = '(默认地址:${AppInfo.defaultProviderBaseUrl})';
 
 /// Capabilities enabled for models added to this build.
 ProviderModelSpec _withDefaultCapabilities(ProviderModelSpec model) => ProviderModelSpec(
@@ -439,12 +435,20 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                           _edited(_F.baseUrl);
                         },
                         decoration: InputDecoration(
-                          // Grey, in the field: the address a channel points at
-                          // while this box is left empty. Any other one may be
-                          // typed here instead.
-                          hintText: _defaultAddressNote,
+                          // The field's own shape: any address fits after this.
+                          hintText: 'https://...',
                           error: _errors[_F.baseUrl] == null ? null : const SizedBox.shrink(),
                         ),
+                      ),
+                      // The address a channel points at while nothing is typed,
+                      // under the field and one tap away.
+                      below: FormDefaultAddressRow(
+                        address: kDefaultBaseUrl,
+                        onFill: () {
+                          _baseUrl.text = kDefaultBaseUrl;
+                          if (_baseUrlNote != null) setState(() => _baseUrlNote = null);
+                          _edited(_F.baseUrl);
+                        },
                       ),
                     ),
                     FormFieldBlock(

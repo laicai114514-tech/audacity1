@@ -495,15 +495,21 @@ void main() {
       expect(backend.callNames, isNot(contains('discover')));
     });
 
-    testWidgets('the Base URL states the default address and stays editable', (tester) async {
+    testWidgets('the Base URL states the default address under the field and fills it in one tap', (tester) async {
       await _open(tester, FakeProviderBackend());
       final field = tester.widget<TextField>(_field('Base URL'));
       expect(field.readOnly, isFalse);
-      expect(field.decoration!.hintText, '(默认地址:voidstrap.shop)');
+      // The field itself only names its shape; the address sits under it.
+      expect(field.decoration!.hintText, 'https://...');
+      expect(field.controller!.text, isEmpty);
+      expect(find.text('默认地址: https://voidstrap.shop'), findsOneWidget);
+      await tester.tap(find.text('填入'));
+      await settle(tester);
+      expect(tester.widget<TextField>(_field('Base URL')).controller!.text, 'https://voidstrap.shop');
       // The protocol does not change the address a channel points at.
       await tester.tap(find.text('Anthropic'));
       await settle(tester);
-      expect(tester.widget<TextField>(_field('Base URL')).decoration!.hintText, '(默认地址:voidstrap.shop)');
+      expect(find.text('默认地址: https://voidstrap.shop'), findsOneWidget);
       expect(find.textContaining('Keystore'), findsNothing);
       expect(find.textContaining('/v1 结尾'), findsNothing);
     });
