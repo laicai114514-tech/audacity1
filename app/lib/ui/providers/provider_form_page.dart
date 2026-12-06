@@ -1,4 +1,5 @@
-// 添加 / 编辑渠道: name, protocol, Base URL, API Key, optional headers, then models —
+// 添加 / 编辑渠道: name, protocol, API Key, optional headers, then models — the
+// address is this build's own (`kDefaultBaseUrl`) and has no field —
 // fetched from the endpoint (`llm/discoverModels`) and picked in a sheet, or
 // added by hand. One pinned 「保存」.
 
