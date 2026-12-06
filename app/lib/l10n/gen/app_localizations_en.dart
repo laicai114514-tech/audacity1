@@ -7570,6 +7570,27 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get engineModelContextReset => 'Replies per context';
+
+  @override
+  String engineModelContextResetValue(int count) {
+    return 'Every $count';
+  }
+
+  @override
+  String get engineModelContextResetOff => 'Never clear';
+
+  @override
+  String get engineModelContextResetHint =>
+      'After this many replies the app compacts the context, tucking the older memory away. Kept on this phone only.';
+
+  @override
+  String get engineModelContextResetDialog => 'Replies between compactions';
+
+  @override
+  String get engineModelContextResetInvalid => 'Enter a whole number from 1 to 999, or leave it empty to turn it off';
+
+  @override
   String get engineModelCapabilities => 'Capabilities';
 
   @override
@@ -18827,6 +18848,9 @@ class L10nEn extends L10n {
 
   @override
   String get shellSetUpLater => 'Set up later';
+
+  @override
+  String get shellNoApiKeyYet => 'No API key yet? Get one on the site';
 
   @override
   String get shellClearField => 'Clear';

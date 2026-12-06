@@ -10,6 +10,7 @@
   "shellSaving": "Saving",
   "shellSaveContinue": "Save and continue",
   "shellSetUpLater": "Set up later",
+  "shellNoApiKeyYet": "No API key yet? Get one on the site",
   "shellClearField": "Clear",
   "shellShow": "Show",
   "shellApiKeyEncrypted": "Encrypted on this phone",

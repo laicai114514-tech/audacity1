@@ -13298,6 +13298,42 @@ abstract class L10n {
   /// **'默认 {size}'**
   String engineModelDefaultSize(String size);
 
+  /// No description provided for @engineModelContextReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'上下文条数'**
+  String get engineModelContextReset;
+
+  /// No description provided for @engineModelContextResetValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'每 {count} 条'**
+  String engineModelContextResetValue(int count);
+
+  /// No description provided for @engineModelContextResetOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'不自动清理'**
+  String get engineModelContextResetOff;
+
+  /// No description provided for @engineModelContextResetHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每回复这么多条就压缩一次上下文，把更早的记忆收起来。只在这台手机上记录。'**
+  String get engineModelContextResetHint;
+
+  /// No description provided for @engineModelContextResetDialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'每回复几条压缩一次上下文'**
+  String get engineModelContextResetDialog;
+
+  /// No description provided for @engineModelContextResetInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'填 1 到 999 之间的整数，或留空关闭'**
+  String get engineModelContextResetInvalid;
+
   /// No description provided for @engineModelCapabilities.
   ///
   /// In zh, this message translates to:
@@ -17255,7 +17291,7 @@ abstract class L10n {
   /// No description provided for @hubAboutAuthor.
   ///
   /// In zh, this message translates to:
-  /// **'DSH Go 原作者'**
+  /// **'作者'**
   String get hubAboutAuthor;
 
   /// No description provided for @hubAboutBilibili.
@@ -32851,6 +32887,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'稍后设置'**
   String get shellSetUpLater;
+
+  /// No description provided for @shellNoApiKeyYet.
+  ///
+  /// In zh, this message translates to:
+  /// **'（没有 API Key？前往官网）'**
+  String get shellNoApiKeyYet;
 
   /// No description provided for @shellClearField.
   ///

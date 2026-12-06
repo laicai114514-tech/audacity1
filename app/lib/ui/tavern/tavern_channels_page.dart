@@ -327,6 +327,17 @@ class _TavernChannelEditPageState extends ConsumerState<TavernChannelEditPage> {
                 FormFieldBlock(
                   label: 'Base URL',
                   error: _baseUrlError,
+                  // The address a new channel points at, under the field and
+                  // one tap away.
+                  below: FormDefaultAddressRow(
+                    address: _fixedBaseUrl,
+                    onFill: () {
+                      setState(() {
+                        _baseUrl.text = _fixedBaseUrl;
+                        _baseUrlError = null;
+                      });
+                    },
+                  ),
                   child: TextField(
                     key: const ValueKey('tavern-channel-base-url'),
                     controller: _baseUrl,
@@ -342,17 +353,6 @@ class _TavernChannelEditPageState extends ConsumerState<TavernChannelEditPage> {
                       hintText: 'https://...',
                       error: _baseUrlError == null ? null : const SizedBox.shrink(),
                     ),
-                  ),
-                  // The address a new channel points at, under the field and
-                  // one tap away.
-                  below: FormDefaultAddressRow(
-                    address: _fixedBaseUrl,
-                    onFill: () {
-                      setState(() {
-                        _baseUrl.text = _fixedBaseUrl;
-                        _baseUrlError = null;
-                      });
-                    },
                   ),
                 ),
                 FormFieldBlock(

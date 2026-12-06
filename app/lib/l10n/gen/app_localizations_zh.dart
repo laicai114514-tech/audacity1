@@ -7164,6 +7164,26 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get engineModelContextReset => '上下文条数';
+
+  @override
+  String engineModelContextResetValue(int count) {
+    return '每 $count 条';
+  }
+
+  @override
+  String get engineModelContextResetOff => '不自动清理';
+
+  @override
+  String get engineModelContextResetHint => '每回复这么多条就压缩一次上下文，把更早的记忆收起来。只在这台手机上记录。';
+
+  @override
+  String get engineModelContextResetDialog => '每回复几条压缩一次上下文';
+
+  @override
+  String get engineModelContextResetInvalid => '填 1 到 999 之间的整数，或留空关闭';
+
+  @override
   String get engineModelCapabilities => '能力';
 
   @override
@@ -17863,6 +17883,9 @@ class L10nZh extends L10n {
 
   @override
   String get shellSetUpLater => '稍后设置';
+
+  @override
+  String get shellNoApiKeyYet => '（没有 API Key？前往官网）';
 
   @override
   String get shellClearField => '清空';

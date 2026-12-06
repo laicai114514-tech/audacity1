@@ -35,9 +35,8 @@ const _protocols = [
   PillSegment(ProviderApi.openaiResponses, 'Responses'),
 ];
 
-/// Where a channel points when no address is typed: the Voidstrap endpoint,
-/// offered under the field as 「默认地址: …」 with a key that fills it in. Any
-/// other address may be typed instead.
+/// Where every channel points: this build's own endpoint. The form has no
+/// address field, so a new channel cannot be pointed anywhere else.
 const kDefaultBaseUrl = 'https://${AppInfo.defaultProviderBaseUrl}';
 
 /// Capabilities enabled for models added to this build.
@@ -62,7 +61,7 @@ class ProviderFormPage extends ConsumerStatefulWidget {
 }
 
 /// The fields that can carry an error, in page order.
-enum _F { baseUrl, key, headers, models }
+enum _F { key, headers, models }
 
 class _HeaderDraft {
   _HeaderDraft(this.name, this.value, {this.locked = false});
@@ -75,7 +74,6 @@ class _HeaderDraft {
 
 class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldPaste<ProviderFormPage> {
   late final _name = TextEditingController(text: widget.existing?.displayName ?? '');
-  late final _baseUrl = TextEditingController(text: widget.existing?.baseUrl ?? '');
   final _key = TextEditingController();
   late ProviderApi _api = widget.existing?.api ?? ProviderApi.openaiCompletions;
   late List<ProviderModelSpec> _models = [...?widget.existing?.models];
@@ -98,9 +96,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   /// Discovery's failure, under the models card.
   String? _modelsError;
 
-  /// 「已补全为 …」 under the Base URL, after discovery added `/v1`.
-  String? _baseUrlNote;
-
   /// A failure that isn't about one field.
   String? _formError;
 
@@ -108,11 +103,16 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
 
   bool get _isEdit => _editing != null;
 
-  /// The address this form works with: what was typed, or the default while
-  /// the field is empty. The field itself stays empty so the grey hint shows.
-  String get _address => _baseUrl.text.trim().isEmpty ? kDefaultBaseUrl : _baseUrl.text;
+  /// The address every channel points at. A stored channel keeps the address
+  /// it was saved with (an older build may have pointed it elsewhere); a new
+  /// one gets this build's endpoint, and there is no way to type another.
+  String _addressFor() {
+    final existing = _editing;
+    if (existing != null && existing.baseUrl.isNotEmpty) return existing.baseUrl;
+    return kDefaultBaseUrl;
+  }
 
-  /// A stored base is authoritative until its address or protocol is edited.
+  /// A stored base is authoritative until its protocol is edited.
   String _baseUrlForRequest(String raw, ProviderApi api) {
     final existing = _editing;
     if (existing != null && existing.api == api && existing.baseUrl == raw) return raw;
@@ -154,12 +154,11 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     _formError = null;
   });
 
-  late final Listenable _edits = Listenable.merge([_name, _baseUrl, _key]);
+  late final Listenable _edits = Listenable.merge([_name, _key]);
   late String _clean;
 
   String _signature() => jsonEncode([
     _name.text,
-    _baseUrl.text,
     _key.text,
     _api.name,
     _headersSignature(),
@@ -175,7 +174,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   @override
   void dispose() {
     _name.dispose();
-    _baseUrl.dispose();
     _key.dispose();
     super.dispose();
   }
@@ -236,7 +234,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
         ? context.l10n.engineProviderKeyFirst
         : providerKeyError(key, required: false);
     final errors = <_F, String>{
-      _F.baseUrl: ?baseUrlError(_address),
       _F.key: ?keyError,
       _F.headers: ?_headersError(),
     };
@@ -246,33 +243,22 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     final api = _api;
     final expectedHeaders = _headersSignature();
     final headers = _headersForRequest();
-    var expectedUrl = _baseUrl.text;
-    final url = _baseUrlForRequest(_address, api);
+    final url = _baseUrlForRequest(_addressFor(), api);
     bool isCurrent() =>
         mounted &&
         identical(ref.read(providerBackendProvider), backend) &&
         _api == api &&
-        _baseUrl.text == expectedUrl &&
         normalizeProviderKey(_key.text) == key &&
         _headersSignature() == expectedHeaders;
     setState(() {
       _discovering = true;
       _modelsError = null;
-      _baseUrlNote = null;
     });
     try {
       final result = await ref
           .read(providerActionsProvider)
           .discover(api: api, baseUrl: url, apiKey: key, existingId: _editing?.id, headers: headers);
       if (!mounted || !isCurrent()) return;
-      if (result.baseUrl != url) {
-        _baseUrl.text = result.baseUrl;
-        setState(() => _baseUrlNote = context.l10n.engineProviderCompletedUrl(result.baseUrl));
-      }
-      // Keep pasted endpoints intact: saving must normalize the original input
-      // once, not strip a second suffix from discovery's normalized base.
-      // An actual discovery fallback belongs to this request; later edits do not.
-      expectedUrl = _baseUrl.text;
       if (result.models.isEmpty) {
         setState(() => _modelsError = context.l10n.engineProviderNoDiscoveredModels);
         return;
@@ -320,7 +306,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     FocusManager.instance.primaryFocus?.unfocus();
     final key = normalizeProviderKey(_key.text);
     final errors = <_F, String>{
-      _F.baseUrl: ?baseUrlError(_address),
       _F.key: ?providerKeyError(key, required: !_isEdit),
       _F.headers: ?_headersError(),
       if (_models.isEmpty) _F.models: context.l10n.engineProviderNeedModel,
@@ -331,7 +316,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     final draft = ProviderDraft(
       name: _name.text,
       api: _api,
-      baseUrl: _baseUrlForRequest(_address, _api),
+      baseUrl: _baseUrlForRequest(_addressFor(), _api),
       apiKey: key,
       models: _models,
       headers: _headersForRequest(),
@@ -418,39 +403,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
               children: [
                 FormFieldGroup(
                   children: [
-                    FormFieldBlock(
-                      key: _fieldKeys[_F.baseUrl],
-                      error: _errors[_F.baseUrl],
-                      label: 'Base URL',
-                      helper: _errors[_F.baseUrl] == null ? _baseUrlNote : null,
-                      child: TextField(
-                        controller: _baseUrl,
-                        keyboardType: TextInputType.url,
-                        autocorrect: false,
-                        // Android adds a password variation when suggestions are disabled.
-                        enableSuggestions: true,
-                        textInputAction: TextInputAction.next,
-                        onChanged: (_) {
-                          if (_baseUrlNote != null) setState(() => _baseUrlNote = null);
-                          _edited(_F.baseUrl);
-                        },
-                        decoration: InputDecoration(
-                          // The field's own shape: any address fits after this.
-                          hintText: 'https://...',
-                          error: _errors[_F.baseUrl] == null ? null : const SizedBox.shrink(),
-                        ),
-                      ),
-                      // The address a channel points at while nothing is typed,
-                      // under the field and one tap away.
-                      below: FormDefaultAddressRow(
-                        address: kDefaultBaseUrl,
-                        onFill: () {
-                          _baseUrl.text = kDefaultBaseUrl;
-                          if (_baseUrlNote != null) setState(() => _baseUrlNote = null);
-                          _edited(_F.baseUrl);
-                        },
-                      ),
-                    ),
                     FormFieldBlock(
                       key: _fieldKeys[_F.key],
                       error: _errors[_F.key],

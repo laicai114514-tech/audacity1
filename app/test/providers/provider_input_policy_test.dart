@@ -1,6 +1,9 @@
 // Actual form -> EditableText -> TextInput channel policy. No device IME is
 // instantiated; the emitted configurations are also fed to the pinned Android
 // embedding contract probe in the G53 evidence bundle.
+//
+// The channel address is no longer a field: a build points every channel at its
+// own endpoint, so only the key takes keyboard input here.
 import 'dart:convert';
 
 import 'package:dsh_app/state/android_features.dart';
@@ -51,7 +54,9 @@ Future<void> _open(WidgetTester tester, FakeProviderBackend backend, {bool edit 
     ),
   );
   await settle(tester);
-  await tester.tap(find.text(edit ? 'open form' : '添加渠道'));
+  await tester.tap(
+    edit ? find.text('open form') : find.text('添加渠道').last,
+  );
   await settle(tester);
   expect(find.byType(ProviderFormPage), findsOneWidget);
 }
@@ -75,15 +80,6 @@ Future<Map<String, dynamic>> _capture(WidgetTester tester, String field, String 
   expect(wire['enableIMEPersonalizedLearning'], widget.enableIMEPersonalizedLearning);
   debugPrint('G53 ${jsonEncode({'case': label, 'platformConfig': wire})}');
   return wire;
-}
-
-void _ordinaryUrl(Map<String, dynamic> wire) {
-  expect(wire['inputType']['name'], 'TextInputType.url');
-  expect(wire['obscureText'], isFalse);
-  expect(wire['autocorrect'], isFalse);
-  expect(wire['enableSuggestions'], isTrue, reason: 'Android must retain URI rather than add a password variation');
-  expect(wire['enableIMEPersonalizedLearning'], isTrue);
-  expect(wire['autofill']['hints'], isEmpty);
 }
 
 void _secretKey(Map<String, dynamic> wire, {required bool hidden}) {
@@ -110,7 +106,7 @@ void _clipboard(WidgetTester tester, String text, VoidCallback read) {
 void main() {
   for (final edit in [false, true]) {
     for (final protocol in ['OpenAI', 'Anthropic', 'Responses']) {
-      testWidgets('${edit ? 'edit' : 'add'} $protocol URL is ordinary while hidden and shown keys stay secret', (
+      testWidgets('${edit ? 'edit' : 'add'} $protocol key is secret hidden and shown, and the form takes no URL', (
         tester,
       ) async {
         final backend = edit ? sampleBackend() : FakeProviderBackend();
@@ -118,12 +114,8 @@ void main() {
         await tester.tap(find.text(protocol));
         await settle(tester);
         final label = 'provider-${edit ? 'edit' : 'add'}-${protocol.toLowerCase()}';
-        _ordinaryUrl(await _capture(tester, 'Base URL', '$label-url'));
-        const url = 'https://g53.example.invalid:8443/team/path/v1';
-        await tester.enterText(_field('Base URL'), url);
-        await tester.pump();
-        expect(tester.widget<TextField>(_field('Base URL')).controller!.text, url);
-        expect(tester.widget<TextField>(_field('API Key')).controller!.text, isEmpty);
+        // The address is not offered for editing: only the key takes input.
+        expect(find.text('Base URL'), findsNothing);
         _secretKey(await _capture(tester, 'API Key', '$label-key-hidden'), hidden: true);
         tester.testTextInput.log.clear();
         await tester.tap(find.byTooltip('显示'));
@@ -138,24 +130,6 @@ void main() {
       });
     }
   }
-
-  testWidgets('URL clipboard shortcut preserves a port and path without filling or writing a key', (tester) async {
-    const url = 'https://paste.example.invalid:8443/custom/path/v1';
-    var reads = 0;
-    _clipboard(tester, url, () => reads++);
-    final backend = FakeProviderBackend();
-    await _open(tester, backend);
-    _ordinaryUrl(await _capture(tester, 'Base URL', 'provider-clipboard-url'));
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await settle(tester);
-    expect(tester.widget<TextField>(_field('Base URL')).controller!.text, url);
-    expect(tester.widget<TextField>(_field('API Key')).controller!.text, isEmpty);
-    expect(reads, greaterThan(0));
-    expect(backend.callNames.where((name) => name != 'read'), isEmpty);
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets('HarmonyOS: the system paste button fills the key, normalized, marked edited', (tester) async {
     final paste = FakePaste(tester, reply: FakePaste.text('  sk-g53-pasted\n'), flutterText: 'wrong');
@@ -183,7 +157,9 @@ void main() {
     expect(backend.callNames.where((name) => name == 'storeKey'), isEmpty);
   });
 
-  testWidgets('explicit key paste keeps password policy and saves the key separately from the URL', (tester) async {
+  testWidgets('explicit key paste keeps password policy and saves the key separately from the address', (
+    tester,
+  ) async {
     var reads = 0;
     _clipboard(tester, '  sk-g53-pasted\n', () => reads++);
     final backend = sampleBackend(isLocal: false);
@@ -191,14 +167,14 @@ void main() {
     await tester.tap(find.text('粘贴'));
     await settle(tester);
     expect(reads, 1);
+    expect(find.text('Base URL'), findsNothing);
     expect(tester.widget<TextField>(_field('API Key')).controller!.text, 'sk-g53-pasted');
-    expect(tester.widget<TextField>(_field('Base URL')).controller!.text, gateway.baseUrl);
     _secretKey(await _capture(tester, 'API Key', 'provider-pasted-key-hidden'), hidden: true);
     await tester.tap(find.text('保存'));
     await settle(tester);
     expect(backend.callNames.where((name) => name != 'read'), ['update', 'storeKey']);
     final update = backend.calls.firstWhere((call) => call.$1 == 'update').$2;
-    expect(update['baseURL'], gateway.baseUrl);
+    expect(update['baseURL'], gateway.baseUrl, reason: 'an unchanged channel keeps the address it was saved with');
     expect(update.containsKey('apiKey'), isFalse);
     expect(backend.stored[gateway.apiKeyEnv], 'sk-g53-pasted');
     expect(find.byType(ProviderFormPage), findsNothing);
@@ -215,13 +191,11 @@ void main() {
     await tester.pump();
     _secretKey(await _capture(tester, 'API Key', 'provider-empty-key-shown'), hidden: false);
     expect(tester.widget<TextField>(_field('API Key')).controller!.text, isEmpty);
-    const url = 'https://edited.example.invalid:9443/tenant/v2';
-    await tester.enterText(_field('Base URL'), url);
     await tester.tap(find.text('保存'));
     await settle(tester);
     expect(backend.callNames.where((name) => name != 'read'), ['update']);
     expect(backend.stored, stored);
-    expect(backend.calls.firstWhere((call) => call.$1 == 'update').$2['baseURL'], url);
+    expect(backend.calls.firstWhere((call) => call.$1 == 'update').$2['baseURL'], gateway.baseUrl);
     expect(tester.takeException(), isNull);
   });
 }

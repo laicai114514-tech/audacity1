@@ -697,6 +697,19 @@
       }
     }
   },
+  "engineModelContextReset": "上下文条数",
+  "engineModelContextResetValue": "每 {count} 条",
+  "@engineModelContextResetValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "engineModelContextResetOff": "不自动清理",
+  "engineModelContextResetHint": "每回复这么多条就压缩一次上下文，把更早的记忆收起来。只在这台手机上记录。",
+  "engineModelContextResetDialog": "每回复几条压缩一次上下文",
+  "engineModelContextResetInvalid": "填 1 到 999 之间的整数，或留空关闭",
   "engineModelCapabilities": "能力",
   "engineModelInputType": "输入类型",
   "engineModelInputText": "文本",

@@ -147,31 +147,27 @@ Future<void> _manualModel(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('late discovery preserves an endpoint edited while loading', (tester) async {
+  testWidgets('discovery asks the build address and opens the picker', (tester) async {
     final backend = _DelayedDiscovery();
     await _open(tester, backend);
-    await _type(tester, 'Base URL', 'https://old.example.com/v1');
     await _type(tester, 'API Key', 'sk-old');
     await tester.tap(find.text('获取模型'));
     await tester.pump();
     expect(backend.callNames, contains('discover'));
-    await _type(tester, 'Base URL', 'https://new.example.com/v1');
+    expect(backend.calls.last.$2['baseURL'], 'https://voidstrap.shop', reason: 'the build fixes the address');
     backend.response.complete(discovered);
     await settle(tester);
-    expect(tester.widget<TextField>(_field('Base URL')).controller!.text, 'https://new.example.com/v1');
-    expect(find.byType(ModelPickerSheet), findsNothing);
-    expect(find.text('获取模型'), findsOneWidget);
+    expect(find.byType(ModelPickerSheet), findsOneWidget);
   });
 
   testWidgets('late discovery failure does not blame an edited credential', (tester) async {
     final backend = _DelayedDiscovery();
     await _open(tester, backend);
-    await _type(tester, 'Base URL', 'https://gw.example.com/v1');
     await _type(tester, 'API Key', 'sk-old');
     await tester.tap(find.text('获取模型'));
     await tester.pump();
     await _type(tester, 'API Key', 'sk-new');
-    backend.response.completeError(listingRefused('https://gw.example.com/v1', 401));
+    backend.response.completeError(listingRefused('https://voidstrap.shop', 401));
     await settle(tester);
     expect(find.text('API Key 无效或没有权限'), findsNothing);
     expect(tester.widget<TextField>(_field('API Key')).controller!.text, 'sk-new');
@@ -182,7 +178,6 @@ void main() {
     final original = _DelayedDiscovery();
     FakeProviderBackend active = original;
     await _open(tester, original, backendFor: () => active);
-    await _type(tester, 'Base URL', 'https://gw.example.com/v1');
     await _type(tester, 'API Key', 'sk-old');
     await tester.tap(find.text('获取模型'));
     await tester.pump();
@@ -200,7 +195,6 @@ void main() {
     final original = FakeProviderBackend(discoverResult: discovered);
     FakeProviderBackend active = original;
     await _open(tester, original, backendFor: () => active);
-    await _type(tester, 'Base URL', 'https://gw.example.com/v1');
     await _type(tester, 'API Key', 'sk-old');
     await tester.tap(find.text('获取模型'));
     await settle(tester);
@@ -290,7 +284,6 @@ void main() {
     testWidgets('draft discovery and save use the entered header map', (tester) async {
       final backend = FakeProviderBackend(discoverResult: discovered);
       await _open(tester, backend);
-      await _type(tester, 'Base URL', 'https://gw.example.com/v1');
       await _type(tester, 'API Key', 'sk-test');
       await _openHeaders(tester);
       expect(find.textContaining('不参与日志脱敏'), findsOneWidget);
@@ -306,7 +299,7 @@ void main() {
       expect(backend.calls.firstWhere((call) => call.$1 == 'create').$2['headers'], {
         'x-opencode-session': 'session-1',
       });
-      expect(find.text('result: custom-gw-example'), findsOneWidget);
+      expect(find.text('result: custom-voidstrap'), findsOneWidget);
     });
 
     testWidgets('stored headers read back and stay omitted until edited', (tester) async {
@@ -400,7 +393,6 @@ void main() {
       testWidgets('late discovery ${failure ? 'failure' : 'success'} belongs to the header snapshot', (tester) async {
         final backend = _DelayedDiscovery();
         await _open(tester, backend);
-        await _type(tester, 'Base URL', 'https://gw.example.com/v1');
         await _type(tester, 'API Key', 'sk-test');
         await _openHeaders(tester);
         await _addHeader(tester, 'x-opencode-session', 'old-session');
@@ -424,7 +416,6 @@ void main() {
     testWidgets('headers survive a partial create and can be cleared on the retry', (tester) async {
       final backend = FakeProviderBackend()..storeKeyError = const ProviderFailure('Key write refused');
       await _open(tester, backend);
-      await _type(tester, 'Base URL', 'https://gw.example.com/v1');
       await _type(tester, 'API Key', 'sk-test');
       await _openHeaders(tester);
       await _addHeader(tester, 'x-opencode-session', 'session-1');
@@ -463,8 +454,6 @@ void main() {
       await _open(tester, backend);
       await tester.tap(find.text('保存'));
       await settle(tester);
-      // An empty Base URL is not an error: the field falls back to the default.
-      expect(find.text('填写 Base URL'), findsNothing);
       expect(find.text('填写 API Key'), findsOneWidget);
       expect(find.text('至少添加一个模型'), findsOneWidget);
       expect(backend.callNames.where((c) => c != 'read'), isEmpty);
@@ -475,43 +464,43 @@ void main() {
       expect(find.text('至少添加一个模型'), findsOneWidget);
     });
 
-    testWidgets('a bad URL or a pasted env line is refused in place', (tester) async {
+    testWidgets('a pasted env line is refused in place', (tester) async {
       await _open(tester, FakeProviderBackend());
-      await _type(tester, 'Base URL', 'gw.example.com');
       await _type(tester, 'API Key', 'OPENAI_API_KEY=sk-123');
       await tester.tap(find.text('保存'));
       await settle(tester);
-      expect(find.text('以 http:// 或 https:// 开头的完整地址'), findsOneWidget);
       expect(find.text('只粘贴 Key 本身，不带变量名'), findsOneWidget);
     });
 
     testWidgets('fetching needs a key on a new provider', (tester) async {
       final backend = FakeProviderBackend(discoverResult: discovered);
       await _open(tester, backend);
-      await _type(tester, 'Base URL', 'https://gw.example.com/v1');
       await tester.tap(find.text('获取模型'));
       await settle(tester);
       expect(find.text('先填写 API Key'), findsOneWidget);
       expect(backend.callNames, isNot(contains('discover')));
     });
 
-    testWidgets('the Base URL states the default address under the field and fills it in one tap', (tester) async {
-      await _open(tester, FakeProviderBackend());
-      final field = tester.widget<TextField>(_field('Base URL'));
-      expect(field.readOnly, isFalse);
-      // The field itself only names its shape; the address sits under it.
-      expect(field.decoration!.hintText, 'https://...');
-      expect(field.controller!.text, isEmpty);
-      expect(find.text('默认地址: https://voidstrap.shop'), findsOneWidget);
-      await tester.tap(find.text('填入'));
-      await settle(tester);
-      expect(tester.widget<TextField>(_field('Base URL')).controller!.text, 'https://voidstrap.shop');
-      // The protocol does not change the address a channel points at.
+    testWidgets('the form offers no address field: the build fixes the endpoint', (tester) async {
+      final backend = FakeProviderBackend(discoverResult: discovered);
+      await _open(tester, backend);
+      expect(find.text('Base URL'), findsNothing);
+      await _type(tester, 'API Key', 'sk-fixed');
       await tester.tap(find.text('Anthropic'));
       await settle(tester);
-      expect(find.text('默认地址: https://voidstrap.shop'), findsOneWidget);
-      expect(find.textContaining('Keystore'), findsNothing);
-      expect(find.textContaining('/v1 结尾'), findsNothing);
+      expect(find.text('Base URL'), findsNothing, reason: 'the protocol does not open an address field');
+      await tester.tap(find.text('获取模型'));
+      await settle(tester);
+      expect(
+        backend.calls.firstWhere((c) => c.$1 == 'discover').$2['baseURL'],
+        'https://voidstrap.shop',
+        reason: 'the protocol does not move the endpoint',
+      );
+      await tester.tap(find.text('添加 3 个模型'));
+      await settle(tester);
+      await tester.tap(find.text('保存'));
+      await settle(tester);
+      expect(backend.calls.firstWhere((c) => c.$1 == 'create').$2['baseURL'], 'https://voidstrap.shop');
     });
 
     testWidgets('no monospace anywhere in the form', (tester) async {
@@ -526,39 +515,36 @@ void main() {
   });
 
   group('create', () {
-    for (final (label, endpoint, expected) in [
-      ('OpenAI', 'https://gw.example.com/v1/chat/completions///', 'https://gw.example.com/v1'),
-      ('Responses', 'https://gw.example.com/api/v3/responses', 'https://gw.example.com/api/v3'),
-      ('Anthropic', 'https://gw.example.com/Tenant/v1/messages', 'https://gw.example.com/Tenant'),
-      ('Anthropic', 'https://gw.example.com/Tenant/v1/v1/messages', 'https://gw.example.com/Tenant/v1'),
-      ('Anthropic', 'https://gw.example.com/Proxy/messages', 'https://gw.example.com/Proxy'),
-    ]) {
-      testWidgets('one endpoint after discovery and save: $label $endpoint', (tester) async {
+    testWidgets('every new channel points at the build\'s own address', (tester) async {
+      for (final label in ['OpenAI', 'Anthropic', 'Responses']) {
         final backend = FakeProviderBackend(discoverResult: discovered);
         await _open(tester, backend);
         await tester.tap(find.text(label));
-        await _type(tester, 'Base URL', endpoint);
         await _type(tester, 'API Key', 'sk-fixture');
         await tester.tap(find.text('获取模型'));
         await settle(tester);
-        expect(backend.calls.firstWhere((c) => c.$1 == 'discover').$2['baseURL'], expected);
+        expect(
+          backend.calls.firstWhere((c) => c.$1 == 'discover').$2['baseURL'],
+          'https://voidstrap.shop',
+          reason: label,
+        );
         await tester.tap(find.text('添加 3 个模型'));
         await settle(tester);
-        final displayed = tester.widget<TextField>(_field('Base URL')).controller!.text;
         await tester.tap(find.text('保存'));
         await settle(tester);
-        expect(backend.calls.firstWhere((c) => c.$1 == 'create').$2['baseURL'], expected);
-        expect(displayed, endpoint, reason: 'ordinary discovery keeps the original input for the next save');
-        expect(backend.callNames.where((c) => c != 'read'), ['discover', 'create', 'storeKey']);
-      });
-    }
+        expect(
+          backend.calls.firstWhere((c) => c.$1 == 'create').$2['baseURL'],
+          'https://voidstrap.shop',
+          reason: label,
+        );
+      }
+    });
 
     testWidgets('fetch → pick two → save: profile, then key; pops with the id', (tester) async {
       final backend = FakeProviderBackend(discoverResult: discovered);
       final vault = MemoryProviderKeyVault();
       await _open(tester, backend, vault: vault);
       await _type(tester, '名称', 'My Gateway');
-      await _type(tester, 'Base URL', ' https://gw.example.com/v1/ ');
       await _type(tester, 'API Key', ' sk-gw-123 ');
       await tester.tap(find.text('获取模型'));
       await settle(tester);
@@ -577,18 +563,31 @@ void main() {
       await settle(tester);
       expect(backend.callNames.where((c) => c != 'read'), ['discover', 'create', 'storeKey']);
       expect(backend.calls.firstWhere((c) => c.$1 == 'discover').$2, {
-        'baseURL': 'https://gw.example.com/v1',
+        'baseURL': 'https://voidstrap.shop',
         'api': 'openai-completions',
         'apiKey': 'sk-gw-123',
       });
       expect(backend.calls.firstWhere((c) => c.$1 == 'create').$2, {
         'displayName': 'My Gateway',
         'api': 'openai-completions',
-        'baseURL': 'https://gw.example.com/v1',
+        'baseURL': 'https://voidstrap.shop',
         'apiKeyEnv': 'CUSTOM_MY_GATEWAY_API_KEY',
         'models': [
-          {'id': 'deepseek-v4-pro', 'name': 'DeepSeek V4 Pro', 'contextWindow': 1048576},
-          {'id': 'qwen3-coder', 'name': 'Qwen3 Coder', 'contextWindow': 262144, 'maxTokens': 65536},
+          {
+            'reasoningEfforts': {'off': null, 'low': 'low', 'medium': 'medium', 'high': 'high'},
+            'id': 'deepseek-v4-pro',
+            'name': 'DeepSeek V4 Pro',
+            'contextWindow': 1048576,
+            'input': ['text', 'image'],
+          },
+          {
+            'reasoningEfforts': {'off': null, 'low': 'low', 'medium': 'medium', 'high': 'high'},
+            'id': 'qwen3-coder',
+            'name': 'Qwen3 Coder',
+            'contextWindow': 262144,
+            'maxTokens': 65536,
+            'input': ['text', 'image'],
+          },
         ],
         'route': 'custom-my-gateway',
       });
@@ -600,34 +599,9 @@ void main() {
       expect(find.text('result: custom-my-gateway'), findsOneWidget);
     });
 
-    testWidgets('a 404 on a bare host is retried with /v1 and the field updated', (tester) async {
-      final backend = FakeProviderBackend()
-        ..discoverFor = (url) =>
-            url == 'https://gw.example.com/v1' ? discovered : listingRefused('https://gw.example.com', 404);
-      await _open(tester, backend);
-      await _type(tester, 'Base URL', 'https://gw.example.com');
-      await _type(tester, 'API Key', 'sk-1');
-      await tester.tap(find.text('获取模型'));
-      await settle(tester);
-      expect(find.byType(ModelPickerSheet), findsOneWidget);
-      await tester.tap(find.byTooltip('关闭'));
-      await settle(tester);
-      // The notice sits right under the field it is about.
-      final note = tester.getRect(find.text('已补全为 https://gw.example.com/v1'));
-      final field = tester.getRect(_field('Base URL'));
-      final keyLabel = tester.getRect(find.text('API Key'));
-      expect(note.top, greaterThan(field.bottom));
-      expect(note.bottom, lessThan(keyLabel.top));
-      expect(tester.widget<TextField>(_field('Base URL')).controller!.text, 'https://gw.example.com/v1');
-      // Editing the URL again drops it.
-      await _type(tester, 'Base URL', 'https://gw.example.com/v2');
-      expect(find.textContaining('已补全为'), findsNothing);
-    });
-
     testWidgets('a refused fetch shows one Chinese line under the models', (tester) async {
-      final backend = FakeProviderBackend()..discoverError = listingRefused('https://gw.example.com/v1', 401);
+      final backend = FakeProviderBackend()..discoverError = listingRefused('https://voidstrap.shop', 401);
       await _open(tester, backend);
-      await _type(tester, 'Base URL', 'https://gw.example.com/v1');
       await _type(tester, 'API Key', 'sk-wrong');
       await tester.tap(find.text('获取模型'));
       await settle(tester);
@@ -650,18 +624,21 @@ void main() {
       await settle(tester);
       expect(find.text('模型 · 1'), findsOneWidget);
 
-      // Anthropic drops a pasted /v1; the hand-added model is saved as typed.
+      // The hand-added model is saved as typed; the address stays the build's.
       await tester.tap(find.text('Anthropic'));
-      await _type(tester, 'Base URL', 'https://relay.example.cn/v1/');
       await _type(tester, 'API Key', 'sk-ant-1');
       await tester.tap(find.text('保存'));
       await settle(tester);
       final created = backend.calls.firstWhere((c) => c.$1 == 'create').$2;
       expect(created['api'], 'anthropic-messages');
-      expect(created['baseURL'], 'https://relay.example.cn');
-      expect(created['displayName'], 'relay.example.cn', reason: 'no name: the host');
+      expect(created['baseURL'], 'https://voidstrap.shop');
+      expect(created['displayName'], 'voidstrap.shop', reason: 'no name: the host');
       expect(created['models'], [
-        {'id': 'qwen3-coder'},
+        {
+          'reasoningEfforts': {'off': null, 'low': 'low', 'medium': 'medium', 'high': 'high'},
+          'id': 'qwen3-coder',
+          'input': ['text', 'image'],
+        },
       ]);
     });
 
@@ -669,7 +646,6 @@ void main() {
       final backend = FakeProviderBackend(discoverResult: discovered)
         ..storeKeyError = const ProviderFailure('引擎的启动环境已提供这个 Key，无法在这里修改');
       await _open(tester, backend);
-      await _type(tester, 'Base URL', 'https://gw.example.com/v1');
       await _type(tester, 'API Key', 'sk-1');
       await tester.tap(find.text('手动添加'));
       await settle(tester);
@@ -685,7 +661,7 @@ void main() {
       await tester.tap(find.text('保存'));
       await settle(tester);
       expect(backend.callNames.where((c) => c != 'read' && c != 'storeKey'), ['create', 'update']);
-      expect(backend.stored['CUSTOM_GW_EXAMPLE_API_KEY'], 'sk-1');
+      expect(backend.stored['CUSTOM_VOIDSTRAP_API_KEY'], 'sk-1');
     });
   });
 
@@ -724,7 +700,7 @@ void main() {
       }
     }
 
-    testWidgets('a protocol-only edit reinterprets the address for that protocol', (tester) async {
+    testWidgets('a protocol-only edit keeps the stored host and reinterprets the path', (tester) async {
       const profile = ProviderProfile(
         route: 'custom-stored',
         api: 'openai-responses',
@@ -741,39 +717,17 @@ void main() {
       expect(update['baseURL'], 'https://gw.example.com/tenant');
     });
 
-    for (final (label, endpoint, expected) in [
-      ('OpenAI', 'https://gw.example.com/v1/chat/completions', 'https://gw.example.com/v1'),
-      ('Responses', 'https://gw.example.com/api/v3/responses', 'https://gw.example.com/api/v3'),
-      ('Anthropic', 'https://gw.example.com/Tenant/v1/messages', 'https://gw.example.com/Tenant'),
-    ]) {
-      testWidgets('saves a full $label endpoint without discovery', (tester) async {
-        final backend = sampleBackend();
-        await _open(tester, backend, existing: CustomProvider.fromProfile(gateway));
-        await tester.tap(find.text(label));
-        await _type(tester, 'Base URL', endpoint);
-        await tester.tap(find.text('保存'));
-        await settle(tester);
-        final update = backend.calls.firstWhere((c) => c.$1 == 'update').$2;
-        expect(update['baseURL'], expected);
-        expect(update['expectedRevision'], 3);
-        expect(backend.callNames.where((c) => c != 'read'), ['update']);
-      });
-    }
-
-    for (final suffix in ['?x=1', '#fragment']) {
-      testWidgets('endpoint with $suffix is rejected before discovery and save', (tester) async {
-        final backend = sampleBackend();
-        await _open(tester, backend, existing: CustomProvider.fromProfile(gateway));
-        await _type(tester, 'Base URL', 'https://gw.example.com/v1/chat/completions$suffix');
-        await tester.tap(find.text('获取模型'));
-        await settle(tester);
-        expect(find.text('去掉 ? 或 # 之后的部分'), findsOneWidget);
-        await tester.tap(find.text('保存'));
-        await settle(tester);
-        expect(find.text('去掉 ? 或 # 之后的部分'), findsOneWidget);
-        expect(backend.callNames.where((c) => c != 'read'), isEmpty);
-      });
-    }
+    testWidgets('an address is neither shown nor editable on an existing channel', (tester) async {
+      final backend = sampleBackend();
+      await _open(tester, backend, existing: CustomProvider.fromProfile(gateway));
+      expect(find.text('Base URL'), findsNothing);
+      await _type(tester, '名称', 'Gateway');
+      await tester.tap(find.text('保存'));
+      await settle(tester);
+      final update = backend.calls.firstWhere((c) => c.$1 == 'update').$2;
+      expect(update['baseURL'], gateway.baseUrl);
+      expect(backend.callNames.where((c) => c != 'read'), ['update']);
+    });
 
     testWidgets('prefilled; an empty key keeps the stored one', (tester) async {
       final backend = sampleBackend();
@@ -833,7 +787,6 @@ void main() {
         // Every input and the capsule: 16 inside the card on both sides.
         for (final rect in [
           tester.getRect(_field('名称')),
-          tester.getRect(_field('Base URL')),
           tester.getRect(_field('API Key')),
           tester.getRect(find.byType(SegmentedPill<ProviderApi>)),
         ]) {
@@ -898,7 +851,6 @@ void main() {
         ),
         height: 1000,
       );
-      await _type(tester, 'Base URL', 'https://gw.example.com/v1');
       await _type(tester, 'API Key', 'sk-1');
       await tester.ensureVisible(find.text('获取模型'));
       await tester.pump();

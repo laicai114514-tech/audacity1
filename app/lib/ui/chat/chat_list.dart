@@ -9,6 +9,7 @@ import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show GestureBinding, PointerCancelEvent, PointerDownEvent, PointerMoveEvent, PointerUpEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -52,6 +53,7 @@ import 'widgets/change_card.dart';
 import 'widgets/command_row.dart';
 import 'widgets/notice_row.dart';
 import 'widgets/question_card.dart';
+import 'widgets/selection_activity.dart';
 import 'widgets/stream_motion.dart';
 import 'widgets/tool_row.dart';
 import 'widgets/turn_failure_text.dart' show modelRefusalCodes;
@@ -154,7 +156,7 @@ class ChatList extends ConsumerStatefulWidget {
   ConsumerState<ChatList> createState() => _ChatListState();
 }
 
-class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderStateMixin {
+class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMixin {
   late final _scroll = _TopBoundedScrollController(_leadingBoundary, _prependCorrection);
   final _centerKey = GlobalKey();
   final _beforeKey = GlobalKey();
@@ -297,6 +299,83 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
     if (_glide.isActive) _glide.stop();
   }
 
+  // ---------------------------------------------------------------------------
+  // 选字
+
+  /// Some message below is being selected: written by [MessageSelection], read
+  /// here to keep that text built and to scroll the list under the finger.
+  final _selecting = ValueNotifier<bool>(false);
+
+  /// Where the finger holding the selection is, in global coordinates.
+  Offset? _selectPointer;
+  late final Ticker _selectScroll = createTicker(_onSelectScroll);
+  Duration _selectLast = Duration.zero;
+
+  /// How close to an edge the finger must be for the list to scroll.
+  static const _selectEdge = 64.0;
+
+  /// Pixels per second at the very edge, before the distance scales it.
+  static const _selectSpeed = 900.0;
+
+  void _onSelectingChanged() {
+    if (!_selecting.value) _stopSelectScroll();
+  }
+
+  void _stopSelectScroll() {
+    _selectPointer = null;
+    if (_selectScroll.isActive) _selectScroll.stop();
+  }
+
+  void _trackSelectPointer(Offset global) {
+    _selectPointer = global;
+    if (!_selectScroll.isActive) {
+      _selectLast = Duration.zero;
+      _selectScroll.start();
+    }
+  }
+
+  /// Every finger, wherever it is: a selection is dragged by handles that sit
+  /// above this list, so only the global route sees them.
+  void _onSelectPointer(PointerEvent event) {
+    if (!_selecting.value) return;
+    if (event is PointerDownEvent || event is PointerMoveEvent) {
+      _trackSelectPointer(event.position);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      // Held still, the finger scrolls nothing: no frame is asked for.
+      _stopSelectScroll();
+    }
+  }
+
+  void _onSelectScroll(Duration elapsed) {
+    final at = _selectPointer;
+    final box = context.findRenderObject();
+    if (!_selecting.value || at == null || box is! RenderBox || !_scroll.hasClients) {
+      _selectScroll.stop();
+      return;
+    }
+    final seconds = (elapsed - _selectLast).inMicroseconds / Duration.microsecondsPerSecond;
+    _selectLast = elapsed;
+    if (seconds <= 0) return;
+    final local = box.globalToLocal(at);
+    final size = box.size;
+    final over = local.dy < _selectEdge
+        ? local.dy - _selectEdge
+        : local.dy > size.height - _selectEdge
+        ? local.dy - (size.height - _selectEdge)
+        : 0.0;
+    if (over == 0) return;
+    final scaled = (over / _selectEdge).clamp(-1.0, 1.0);
+    final position = _scroll.position;
+    final next = (position.pixels + scaled * _selectSpeed * seconds).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (next == position.pixels) return;
+    // The list follows the finger; it is not the user pushing it away.
+    _pinned = next >= position.maxScrollExtent - 0.5;
+    position.jumpTo(next);
+  }
+
   void _onGlide(Duration elapsed) {
     if (!mounted || !_scroll.hasClients || !_pinned || _held) return _stopGlide();
     if (_userHasList) {
@@ -398,11 +477,16 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
   void initState() {
     super.initState();
     widget.toTop?.onTap = _goToTop;
+    _selecting.addListener(_onSelectingChanged);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onSelectPointer);
   }
 
   @override
   void dispose() {
     if (widget.toTop?.onTap == _goToTop) widget.toTop?.onTap = null;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onSelectPointer);
+    _selecting.dispose();
+    _selectScroll.dispose();
     // This conversation's calls leave the tool summary caches with it.
     forgetToolSummaries({
       for (final item in _builtState?.items ?? const <ChatItem>[])
@@ -578,8 +662,9 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0) return false;
     // Only this list's drag dismisses the keyboard. A code well's inner
-    // horizontal drag must keep its SelectionArea focused.
-    if (n is ScrollUpdateNotification && n.dragDetails != null) {
+    // horizontal drag must keep its SelectionArea focused, and so must a
+    // selection: taking focus away from a SelectableRegion clears it.
+    if (n is ScrollUpdateNotification && n.dragDetails != null && !_selecting.value) {
       final scope = FocusScope.of(context);
       if (scope.hasFocus && !scope.hasPrimaryFocus) FocusManager.instance.primaryFocus?.unfocus();
     }
@@ -957,9 +1042,11 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
     ref.listen(chatRevealProvider, (_, reveal) {
       if (reveal?.sessionId == widget.sessionId) jumpToBottom();
     });
-    return MarkdownImageScope(
-      sessionId: widget.sessionId,
-      child: LayoutBuilder(
+    return SelectionActivity(
+      active: _selecting,
+      child: MarkdownImageScope(
+        sessionId: widget.sessionId,
+        child: LayoutBuilder(
         builder: (context, constraints) {
           final viewport = constraints.maxHeight;
           if (_lastViewport != null && _lastViewport != viewport && _pinned) {
@@ -1064,6 +1151,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
             ],
           );
         },
+        ),
       ),
     );
   }

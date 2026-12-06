@@ -44,6 +44,9 @@ abstract final class AppInfo {
   static const telegramChannelUrl = 'https://t.me/VoidstrapChannel';
   static const website = 'voidstrap.shop';
   static const websiteUrl = 'https://$website';
+
+  /// Where a new user gets a key for the default address.
+  static const websiteKeysUrl = 'https://$website/keys';
   static const defaultProviderBaseUrl = website;
 
   static const deepseekPlatform = 'https://platform.deepseek.com/api_keys';

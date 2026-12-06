@@ -11,6 +11,7 @@ import '../usage/usage_stats.dart';
 import 'attachments.dart';
 import 'chat_error_text.dart';
 import 'connection_state.dart';
+import 'context_reset_state.dart';
 import 'hosts_state.dart';
 import 'models_state.dart';
 import 'notify_state.dart' show appForegroundProvider;
@@ -514,6 +515,15 @@ class ChatController extends Notifier<ChatState> {
   final _commands = CommandLog();
   var _localCommands = 0;
 
+  /// Replies seen since this conversation was last compacted, and whether a
+  /// compact this counter asked for is still running.
+  int _repliesSinceCompact = 0;
+  bool _compacting = false;
+
+  /// Set once the Host refused `/compact`: the engine has no compaction, so
+  /// the counter stops trying instead of failing on every Nth reply.
+  bool _compactMissing = false;
+
   /// A send whose outcome is unknown (the connection dropped mid-call).
   /// Retrying its draft reuses the request id, which DSH dedups; on iOS a
   /// replacement attachment is a new submission even with the same name.
@@ -885,6 +895,9 @@ class ChatController extends Notifier<ChatState> {
             };
             for (final end in endings) {
               _settleClaims(end);
+              // Only a live turn end counts: snapshot history was already
+              // counted when it happened.
+              if (endings.length == 1 && event is TurnEndedEvent) _countReply(end);
             }
             if (event is UserMessageEvent) {
               _dropEchoed([event]);
@@ -998,6 +1011,32 @@ class ChatController extends Notifier<ChatState> {
     } else {
       _withdrawn.addAll(settled);
     }
+  }
+
+  /// Counts one finished reply, and compacts once the device's habit says the
+  /// conversation has run long enough. The counter is per conversation and
+  /// lives only while it is open, so reopening a session starts over.
+  void _countReply(TurnEndedEvent end) {
+    if (!ref.mounted || _compactMissing) return;
+    final every = ref.read(contextResetProvider);
+    if (every <= 0) {
+      _repliesSinceCompact = 0;
+      return;
+    }
+    // A stopped or failed turn added no memory worth keeping.
+    if (!end.reason.isCompleted) return;
+    _repliesSinceCompact++;
+    if (_repliesSinceCompact < every || _compacting) return;
+    _repliesSinceCompact = 0;
+    // An engine without `/compact` answers `false`; stop asking it after the
+    // first miss, so the chat is not littered with failed command rows.
+    _compacting = true;
+    unawaited(
+      runCommand('/compact').then((ok) {
+        _compacting = false;
+        if (!ok) _compactMissing = true;
+      }),
+    );
   }
 
   /// Estimates [ChatState.clockSkew] from live durable events: arrival time

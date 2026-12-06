@@ -12,9 +12,12 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../state/context_reset_state.dart';
 import '../../state/providers_state.dart';
+import '../common/app_dialog.dart';
 import '../common/discard_guard.dart';
 import '../common/expand_reveal.dart';
 import '../common/smooth_size.dart';
@@ -41,7 +44,7 @@ const initialThinkingLevels = {'low', 'medium', 'high'};
 const offeredThinkingLevels = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /// Pops with the edited [ProviderModelSpec]; null when left without saving.
-class ProviderModelPage extends StatefulWidget {
+class ProviderModelPage extends ConsumerStatefulWidget {
   const ProviderModelPage({super.key, required this.model, this.defaults = const ModelDefaults(), this.onSave});
 
   final ProviderModelSpec model;
@@ -54,12 +57,12 @@ class ProviderModelPage extends StatefulWidget {
   final Future<void> Function(ProviderModelSpec model)? onSave;
 
   @override
-  State<ProviderModelPage> createState() => _ProviderModelPageState();
+  ConsumerState<ProviderModelPage> createState() => _ProviderModelPageState();
 }
 
 enum _F { context, maxOutput, effort }
 
-class _ProviderModelPageState extends State<ProviderModelPage> {
+class _ProviderModelPageState extends ConsumerState<ProviderModelPage> {
   ProviderModelSpec get _model => widget.model;
 
   late final _name = TextEditingController(text: _model.name ?? '');
@@ -176,6 +179,18 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
     _clear(_F.effort);
   }
 
+  /// Asks for the reply count between two context compactions (empty clears
+  /// it), then keeps it on this phone — not in the provider entry.
+  Future<void> _editContextReset() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final every = await showAppDialog<int>(
+      context: context,
+      builder: (_) => _ContextResetDialog(every: ref.read(contextResetProvider)),
+    );
+    if (every == null || !mounted) return;
+    await ref.read(contextResetProvider.notifier).set(every);
+  }
+
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final l10n = context.l10n;
@@ -213,6 +228,7 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
     final colors = DshColors.of(context);
     final scheme = theme.colorScheme;
     final defaults = widget.defaults;
+    final resetEvery = ref.watch(contextResetProvider);
 
     final page = AppPage.list(
       title: _model.label,
@@ -266,6 +282,22 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
                       onPick: _pickMaxOutput,
                     ),
                   ],
+                ),
+              ],
+            ),
+            SettingsSection(
+              title: l10n.engineModelContextReset,
+              children: [
+                SettingsTile(
+                  key: const ValueKey('engine-model-context-reset'),
+                  title: l10n.engineModelContextResetDialog,
+                  subtitle: l10n.engineModelContextResetHint,
+                  value: Text(
+                    resetEvery <= 0 ? l10n.engineModelContextResetOff : l10n.engineModelContextResetValue(resetEvery),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.primary),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, size: 18),
+                  onTap: _saving ? null : _editContextReset,
                 ),
               ],
             ),
@@ -565,6 +597,77 @@ class CapsuleGrid extends StatelessWidget {
 /// One choice of a [CapsuleGrid]: the quiet filter capsule
 /// (the colours of `CapsuleChoiceChip`: a faint fill, ink when chosen), filling
 /// its cell, the label centred and never wrapped.
+/// Asks for the replies a conversation keeps before the app compacts its
+/// context. Empty means never; anything else must be a whole number.
+class _ContextResetDialog extends StatefulWidget {
+  const _ContextResetDialog({required this.every});
+
+  final int every;
+
+  @override
+  State<_ContextResetDialog> createState() => _ContextResetDialogState();
+}
+
+class _ContextResetDialogState extends State<_ContextResetDialog> {
+  late final _input = TextEditingController(text: widget.every <= 0 ? '' : '${widget.every}');
+  bool _valid = true;
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  int? get _value {
+    final text = _input.text.trim();
+    if (text.isEmpty) return 0;
+    final value = int.tryParse(text);
+    return value == null || value < 0 || value > 999 ? null : value;
+  }
+
+  void _changed(String _) {
+    final valid = _value != null;
+    if (valid != _valid) setState(() => _valid = valid);
+  }
+
+  void _save() {
+    final value = _value;
+    if (value == null) return;
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.engineModelContextResetDialog),
+      content: TextField(
+        key: const ValueKey('context-reset-input'),
+        controller: _input,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [LengthLimitingTextInputFormatter(3)],
+        onChanged: _changed,
+        onSubmitted: (_) => _save(),
+        decoration: InputDecoration(
+          hintText: '10',
+          errorText: _valid ? null : l10n.engineModelContextResetInvalid,
+          helperText: l10n.engineModelContextResetHint,
+          helperMaxLines: 3,
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.commonCancel)),
+        FilledButton(
+          key: const ValueKey('context-reset-save'),
+          onPressed: _valid ? _save : null,
+          child: Text(l10n.commonSave),
+        ),
+      ],
+    );
+  }
+}
+
 class ChoiceCapsule extends StatelessWidget {
   const ChoiceCapsule({super.key, required this.label, required this.selected, required this.onTap});
 

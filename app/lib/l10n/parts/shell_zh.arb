@@ -10,6 +10,7 @@
   "shellSaving": "正在保存",
   "shellSaveContinue": "保存并继续",
   "shellSetUpLater": "稍后设置",
+  "shellNoApiKeyYet": "（没有 API Key？前往官网）",
   "shellClearField": "清空",
   "shellShow": "显示",
   "shellApiKeyEncrypted": "加密保存在本机",

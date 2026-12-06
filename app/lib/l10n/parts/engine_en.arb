@@ -359,6 +359,19 @@
       }
     }
   },
+  "engineModelContextReset": "Replies per context",
+  "engineModelContextResetValue": "Every {count}",
+  "@engineModelContextResetValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "engineModelContextResetOff": "Never clear",
+  "engineModelContextResetHint": "After this many replies the app compacts the context, tucking the older memory away. Kept on this phone only.",
+  "engineModelContextResetDialog": "Replies between compactions",
+  "engineModelContextResetInvalid": "Enter a whole number from 1 to 999, or leave it empty to turn it off",
   "engineModelCapabilities": "Capabilities",
   "engineModelInputType": "Input",
   "engineModelInputText": "Text",

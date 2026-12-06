@@ -10,6 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../../speech/speech_ui.dart';
 import '../secret_mask.dart';
 import 'message_menu.dart';
+import 'selection_activity.dart';
 
 /// A message's text, selectable where it is: a long-press selects the word
 /// under the finger, the handles drag the range. The toolbar over the
@@ -34,9 +35,30 @@ class MessageSelection extends StatefulWidget {
   State<MessageSelection> createState() => _MessageSelectionState();
 }
 
-class _MessageSelectionState extends State<MessageSelection> {
+class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepAliveClientMixin {
   /// What is selected right now (plain text).
   String _selected = '';
+
+  /// The list's flag, written straight into its notifier: a long press says a
+  /// selection began, and the list must scroll under the finger and keep this
+  /// row built while it lasts.
+  ValueNotifier<bool>? _activity;
+
+  void _selecting(bool selecting) {
+    _activity?.value = selecting;
+    updateKeepAlive();
+  }
+
+  /// A row scrolled out is a row disposed, and a disposed selection is gone:
+  /// the anchor stays built for as long as its text is selected.
+  @override
+  bool get wantKeepAlive => _activity?.value ?? false;
+
+  @override
+  void dispose() {
+    _selecting(false);
+    super.dispose();
+  }
 
   Widget _toolbar(BuildContext context, SelectableRegionState region) {
     final system = region.contextMenuButtonItems;
@@ -85,11 +107,18 @@ class _MessageSelectionState extends State<MessageSelection> {
   }
 
   @override
-  Widget build(BuildContext context) => SelectionArea(
-    onSelectionChanged: (content) => _selected = content?.plainText ?? '',
-    contextMenuBuilder: _toolbar,
-    child: widget.child,
-  );
+  Widget build(BuildContext context) {
+    super.build(context);
+    _activity = SelectionActivity.maybeOf(context);
+    return SelectionArea(
+      onSelectionChanged: (content) {
+        _selected = content?.plainText ?? '';
+        _selecting(_selected.trim().isNotEmpty);
+      },
+      contextMenuBuilder: _toolbar,
+      child: widget.child,
+    );
+  }
 }
 
 /// [selected] without any part of a credential in [message]: a whole one, one

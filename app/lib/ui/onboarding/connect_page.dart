@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/account_state.dart';
+import '../../state/app_info.dart';
 import '../../state/onboarding_state.dart';
 import '../account/account_widgets.dart';
 import '../common/progress_halo.dart';
@@ -218,6 +221,19 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
   }
 }
 
+/// Opens the site's key page; if no browser takes it, the address is copied
+/// and the failure is said out loud.
+Future<void> _openKeysSite(BuildContext context) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final copied = context.l10n.shellBrowserUrlCopied;
+  try {
+    if (await launchUrl(Uri.parse(AppInfo.websiteKeysUrl), mode: LaunchMode.externalApplication)) return;
+  } catch (_) {}
+  await Clipboard.setData(const ClipboardData(text: AppInfo.websiteKeysUrl));
+  if (messenger == null || !messenger.mounted) return;
+  messenger.showSnackBar(SnackBar(content: Text(copied)));
+}
+
 class _Choose extends StatelessWidget {
   const _Choose({
     super.key,
@@ -247,7 +263,15 @@ class _Choose extends StatelessWidget {
         const Spacer(flex: 2),
         const SizedBox(height: 24),
         FilledButton(onPressed: onOther, child: const Text('添加API Key')),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
+        // No key yet: the door to the site that hands one out.
+        TextButton(
+          key: const ValueKey('onboarding-keys-site'),
+          onPressed: () => unawaited(_openKeysSite(context)),
+          style: TextButton.styleFrom(foregroundColor: scheme.primary, padding: EdgeInsets.zero),
+          child: Text(l10n.shellNoApiKeyYet),
+        ),
+        const SizedBox(height: 2),
         Row(
           children: [
             for (final (label, onTap) in [(l10n.shellSetUpLater, onSkip)])
