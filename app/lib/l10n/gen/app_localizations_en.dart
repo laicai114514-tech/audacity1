@@ -18952,7 +18952,7 @@ class L10nEn extends L10n {
   String get shellEngineLogs => 'Engine logs';
 
   @override
-  String get shellWelcomeMessage => 'The DeepSeek agent,\nin your pocket';
+  String get shellWelcomeMessage => 'The agent,\nin your pocket';
 
   @override
   String get shellGetStarted => 'Start';

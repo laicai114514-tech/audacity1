@@ -33059,7 +33059,7 @@ abstract class L10n {
   /// No description provided for @shellWelcomeMessage.
   ///
   /// In zh, this message translates to:
-  /// **'把 DeepSeek 智能体\n装进口袋'**
+  /// **'把智能体\n装进口袋'**
   String get shellWelcomeMessage;
 
   /// No description provided for @shellGetStarted.
